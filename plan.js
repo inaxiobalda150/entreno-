@@ -109,6 +109,25 @@ const SESIONES = {
     { id: 'Side_Bridge', s: 2, seg: [20, 30], d: 45, uni: true },
   ] },
 };
+// ---------- CAMBIO TEMPORAL POR TRABAJO (16-29 nov 2026): martes y jueves, cuerpo completo ----------
+const CAMBIOS = { desde: '2026-11-16', hasta: '2026-11-29', dias: { 1: 'A', 3: 'B' } };
+Object.assign(SESIONES, {
+  A: { dia: 'Martes (temporal)', n: 'Cuerpo completo A', c: '#8CBF5A', items: [
+    { id: 'Split_Squat_with_Dumbbells', s: 3, r: [8, 10], d: 90, uni: true },
+    { id: 'Seated_Leg_Curl', s: 3, r: [10, 12], d: 75 },
+    { id: 'Leverage_Chest_Press', s: 3, r: [10, 12], d: 75 },
+    { id: 'Wide-Grip_Lat_Pulldown', s: 3, r: [8, 10], d: 90 },
+    { id: 'Plank', s: 3, seg: [35, 40], d: 45 },
+  ] },
+  B: { dia: 'Jueves (temporal)', n: 'Cuerpo completo B', c: '#D4784E', items: [
+    { id: 'Plie_Dumbbell_Squat', s: 3, r: [10, 12], d: 75 },
+    { id: 'Butt_Lift_Bridge', s: 3, r: [10, 12], d: 60 },
+    { id: 'One-Legged_Cable_Kickback', s: 2, r: [12, 15], d: 45, uni: true },
+    { id: 'Seated_Cable_Rows', s: 3, r: [8, 10], d: 75 },
+    { id: 'Leverage_Shoulder_Press', s: 3, r: [10, 12], d: 75 },
+    { id: 'Side_Bridge', s: 2, seg: [20, 30], d: 45, uni: true },
+  ] },
+});
 const CARDIO = { id: 'Running_Treadmill', min: 12, t: 'Andar rápido en cuesta (6-10 %) o trote suave. Zona 2: puedes hablar.' };
 
 const FASES = [

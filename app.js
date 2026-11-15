@@ -84,6 +84,7 @@ function sesionDe(d) {
   const w = semana(d), di = dayIdx(d);
   if (w < 1) return null;
   if (w === 25 && di === 4) return null; // víspera de Monegros
+  const k = key(d); if (typeof CAMBIOS !== 'undefined' && k >= CAMBIOS.desde && k <= CAMBIOS.hasta) return CAMBIOS.dias[di] || null;
   return { 0: 'L', 2: 'X', 4: 'V' }[di] || null;
 }
 function salidaDe(d) {
