@@ -216,7 +216,7 @@ function tarjeta(d, it, futuro) {
     const c = el(`<div class="card ${ok ? 'ok' : ''}" style="border-left:4px solid ${S.c}">
       <div class="row"><div class="grow"><div class="small mut">${S.dia.toUpperCase()} · 6:00 · 1 HORA${suave(d) ? ' · SEMANA SUAVE' : ''}</div><h2 style="font-size:30px;line-height:1.05">${S.n}</h2></div>${ok ? '<div style="font-size:30px">✅</div>' : ''}</div>
       <div class="row" style="gap:6px;margin:10px 0;overflow:hidden">${S.items.slice(0, 5).map(x => `<img class="thumb" src="${im(x.id, 1)}" alt="" style="width:62px;height:46px">`).join('')}</div>
-      <div class="small mut">Calentamiento 8' · ${S.items.length} ejercicios · cinta 12' · 12 estiramientos</div>
+      <div class="small mut">Calentamiento 8' · ${S.items.length} ejercicios · ${cardioDe(it.ses).n.toLowerCase()} ${cardioDe(it.ses).min}' · 12 estiramientos</div>
       ${futuro ? '' : `<button class="big" style="margin-top:12px">${ok ? 'Ver lo que hice' : dr ? 'CONTINUAR' : 'EMPEZAR'}</button>`}</div>`);
     const b = $('button.big', c); if (b) b.onclick = () => ok ? verResumenDia(key(d)) : abrirEntreno(it.ses, d);
     if (futuro) { c.style.cursor = 'pointer'; c.append(el('<div class="small" style="color:var(--accent);margin-top:8px">Ver la rutina ›</div>')); c.onclick = () => { rutSel = it.ses; ir('rut'); }; }
@@ -267,9 +267,10 @@ function vRutinas(m) {
       <div class="small" style="color:var(--accent)">${it.seg ? `Tu tiempo: ${sg.reps} s` : !e.inc ? `Peso corporal · ${sg.reps} repeticiones` : sg.nuevo ? `Primera vez: empieza con unos ${num(sg.kg)} kg` : `Tu peso: ${num(sg.kg)} kg`} · descanso ${it.d} s</div></button>`);
     c.onclick = () => ficha(it.id); m.append(c);
   });
-  m.append(el(`<div class="sec">3 · Cardio · ${CARDIO.min} min</div>`));
-  const ca = el(`<button class="card btn"><div class="exrow"><img src="${im(CARDIO.id)}" alt=""><div class="grow"><b>Cinta de correr · ${CARDIO.min} min</b><div class="small mut">${CARDIO.t}</div></div></div></button>`);
-  ca.onclick = () => ficha(CARDIO.id); m.append(ca);
+  const CA = cardioDe(rutSel);
+  m.append(el(`<div class="sec">3 · Cardio · ${CA.min} min</div>`));
+  const ca = el(`<button class="card btn"><div class="exrow"><img src="${im(CA.id)}" alt=""><div class="grow"><b>${CA.n} · ${CA.min} min</b><div class="small mut">${CA.t}</div></div></div></button>`);
+  ca.onclick = () => ficha(CA.id); m.append(ca);
   m.append(el(`<div class="sec">4 · Estiramientos · 20-30 s cada uno</div>`));
   m.append(gridEst());
   m.append(bloqueLamina('est', 'Guarda aquí la captura de los estiramientos'));
@@ -299,7 +300,7 @@ function nuevoDraft(ses, d) {
 }
 function abrirEntreno(ses, d) {
   if (!DB.draft || DB.draft.k !== key(d) || DB.draft.ses !== ses) { DB.draft = nuevoDraft(ses, d); save(); }
-  const D = DB.draft, S = SESIONES[ses], N = S.items.length;
+  const D = DB.draft, S = SESIONES[ses], N = S.items.length, CA = cardioDe(ses);
   const pasos = ['cal', ...S.items.map((_, i) => i), 'cardio', 'est'];
   const ov = overlay(S.n, '', () => { pararDescanso(); despierto(false); render(); });
   despierto(true);
@@ -313,7 +314,7 @@ function abrirEntreno(ses, d) {
   };
   const dibujar = () => {
     const p = pasos[D.paso], top = ov.bd.scrollTop; ov.bd.innerHTML = '';
-    $('span', ov.hd).textContent = p === 'cal' ? 'Calentamiento' : typeof p === 'number' ? `Ejercicio ${p + 1} de ${N}` : p === 'cardio' ? 'Cinta' : 'Estiramientos';
+    $('span', ov.hd).textContent = p === 'cal' ? 'Calentamiento' : typeof p === 'number' ? `Ejercicio ${p + 1} de ${N}` : p === 'cardio' ? CA.n : 'Estiramientos';
     if (D.lig && D.paso === 0) ov.bd.append(el('<div class="card note small"><b>Semana suave:</b> mismo peso y solo 2 series. Toca recuperar.</div>'));
     if (p === 'cal') {
       ov.bd.append(el('<div><h2 style="font-size:32px">Calentamiento</h2><div class="mut" style="margin-bottom:10px">8 minutos, en este orden</div></div>'));
@@ -321,14 +322,14 @@ function abrirEntreno(ses, d) {
       botones('YA HE CALENTADO →');
     } else if (typeof p === 'number') {
       dibujarEj(ov.bd, S.items[p], D.ex[p], p, N, dibujar);
-      botones(p === N - 1 ? 'IR A LA CINTA →' : 'SIGUIENTE EJERCICIO →');
+      botones(p === N - 1 ? 'IR A LA BICI →' : 'SIGUIENTE EJERCICIO →');
       ov.bd.scrollTop = top;
     } else if (p === 'cardio') {
-      ov.bd.append(el(`<h2 style="font-size:32px">Cinta · ${CARDIO.min} minutos</h2>`));
-      ov.bd.append(el(`<div class="pair"><div><img src="${im(CARDIO.id, 0)}" alt=""></div><div><img src="${im(CARDIO.id, 1)}" alt=""></div></div>`));
-      ov.bd.append(el(`<div class="card"><b>Anda rápido en cuesta</b> (inclinación 6-10 %, 5-5,5 km/h) <b>o trota suave</b> si el gemelo va bien. Tienes que poder hablar.</div>`));
-      ov.bd.append(reloj(CARDIO.min * 60, () => { D.cardio = true; save(); }));
-      botones('CINTA HECHA → ESTIRAR', () => { D.cardio = true; ir(D.paso + 1); });
+      ov.bd.append(el(`<h2 style="font-size:32px">${CA.n} · ${CA.min} minutos</h2>`));
+      ov.bd.append(el(`<div class="pair"><div><img src="${im(CA.id, 0)}" alt=""></div><div><img src="${im(CA.id, 1)}" alt=""></div></div>`));
+      ov.bd.append(el(`<div class="card">${CA.t}</div>`));
+      ov.bd.append(reloj(CA.min * 60, () => { D.cardio = true; save(); }));
+      botones('BICI HECHA → ESTIRAR', () => { D.cardio = true; ir(D.paso + 1); });
     } else {
       ov.bd.append(el('<div><h2 style="font-size:32px">Estiramientos</h2><div class="mut" style="margin-bottom:10px">Pulsa empezar y van solos, uno detrás de otro (unos 8 min).</div></div>'));
       const b = el(`<button class="big" style="margin-bottom:12px">${D.est ? '✓ Hechos · repetir' : '▶ EMPEZAR ESTIRAMIENTOS'}</button>`);
@@ -437,7 +438,7 @@ function verResumenDia(k, recien) {
   const S = SESIONES[l.ses] || { n: l.ses }, h = DB.hecho[k] || {};
   const ov = overlay(recien ? '¡Sesión hecha!' : S.n, fmt(parse(k)), render);
   ov.bd.innerHTML = `<div class="hero" style="text-align:center"><div class="cnt" style="font-size:56px">${num(l.vol / 1000)} t</div><div class="lbl">kilos movidos · ${l.min} min</div>
-    <div class="small mut" style="margin-top:8px">${h.cardio ? '✅' : '◻️'} Cinta · ${h.est ? '✅' : '◻️'} Estiramientos</div></div>
+    <div class="small mut" style="margin-top:8px">${h.cardio ? '✅' : '◻️'} Bici · ${h.est ? '✅' : '◻️'} Estiramientos</div></div>
     <div class="sec">Para la próxima vez</div>${l.msgs.map(([id, m]) => `<div class="card"><div class="exrow"><img src="${im(id)}" alt=""><div class="grow"><b>${LIB[id] ? LIB[id].n : id}</b><div class="small" style="color:var(--accent)">${m}</div></div></div></div>`).join('')}`;
 }
 
@@ -511,7 +512,7 @@ function abrirChequeo() {
     const r = {}; $$('.chips', o).forEach(g => { const b = $('.on', g); r[g.dataset.k] = b ? +b.dataset.v : 1; });
     const msgs = []; let lig = false;
     if (r.lumbar === 3) { lig = true; msgs.push('Lumbar molesta: semana suave. Baja peso en la sentadilla y, si duele, cámbiala por prensa o goblet.'); }
-    if (r.gemelo === 3) { lig = true; msgs.push('Gemelo molesto: sáltate la elevación de gemelo y en la cinta anda, no trotes.'); }
+    if (r.gemelo === 3) { lig = true; msgs.push('Gemelo molesto: sáltate la elevación de gemelo y la bici estática, muy suave.'); }
     if (r.energia === 3 && r.piernas === 3) { lig = true; msgs.push('Cansado y con piernas cargadas: semana suave, 2 series por ejercicio.'); }
     else if (r.piernas === 3) msgs.push('Piernas cargadas: la salida del finde, al tiempo marcado pero muy suave.');
     if (r.lumbar === 2 || r.gemelo === 2) msgs.push('Algo de molestia: sigue el plan sin subir peso en lo que la cargue.');
@@ -640,7 +641,7 @@ function importar() {
 render();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').then(r => {
-    const fotos = [...new Set([...Object.values(SESIONES).flatMap(S => S.items.map(i => i.id)), CARDIO.id, ...ESTIRAMIENTOS, ...CALENTAMIENTO.filter(c => c.id).map(c => c.id)])].flatMap(id => [im(id, 0), im(id, 1)]);
+    const fotos = [...new Set([...Object.values(SESIONES).flatMap(S => S.items.map(i => i.id)), CARDIO.id, 'Farmers_Walk', ...ESTIRAMIENTOS, ...CALENTAMIENTO.filter(c => c.id).map(c => c.id)])].flatMap(id => [im(id, 0), im(id, 1)]);
     navigator.serviceWorker.ready.then(reg => reg.active && reg.active.postMessage({ fotos }));
   }).catch(() => { });
 }

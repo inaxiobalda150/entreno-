@@ -42,6 +42,10 @@ Object.assign(LIB, {
   Crunches: { p: 'core', m: 'Core', mus: 'Abdomen', eq: 'peso', lum: true, ini: 0, inc: 0, n: 'Crunch',
     pasos: ['Boca arriba, rodillas dobladas y pies apoyados.', 'Manos a los lados de la cabeza, sin tirar del cuello.', 'Sube solo los hombros del suelo apretando el abdomen.', 'Baja despacio sin apoyar del todo la cabeza.'],
     err: ['Tirar de la cabeza con las manos.', 'Subir con impulso.'] },
+  Farmers_Walk: { p: 'agarre', m: 'Core', mus: 'Agarre · core · hombros', eq: 'manc', lum: true, ini: 12, inc: 2, n: 'Paseo del granjero',
+    pasos: ['Coge una mancuerna pesada en cada mano (empieza con unas de 12 kg), brazos colgando.', 'Espalda recta, hombros atrás y abajo, abdomen apretado.', 'Camina con pasos cortos y firmes durante el tiempo marcado.', 'Deja las mancuernas en el suelo doblando las rodillas, no la espalda.'],
+    err: ['Encorvarse o inclinarse hacia un lado.', 'Dejar caer los hombros hacia delante.'],
+    gem: 'Es lo que más se parece a sujetar el manillar en una bajada larga: agarre y tronco firme.' },
   Running_Treadmill: { m: 'Cardio', eq: 'maq', lum: true, n: 'Cinta de correr',
     pasos: ['Empieza 1-2 min andando para coger el ritmo.', 'Opción A: andar rápido en cuesta (inclinación 6-10 %, 5-5,5 km/h).', 'Opción B: trote suave (7-8 km/h) si el gemelo va bien.', 'Ritmo de zona 2: respiras fuerte pero puedes hablar.'],
     err: ['Agarrarse a las barras en cuesta.', 'Ir tan rápido que no puedas hablar.'],
@@ -71,7 +75,7 @@ const ESTIRAMIENTOS = ['Side_Neck_Stretch', 'Shoulder_Stretch', 'Chest_And_Front
 
 // ---------- calentamiento (8 min) ----------
 const CALENTAMIENTO = [
-  { id: 'Walking_Treadmill', n: 'Cinta andando', t: '5 min andando rápido, subiendo poco a poco a inclinación 3-5 %.' },
+  { id: 'Bicycling_Stationary', n: 'Bici estática', t: '5 min suaves, subiendo poco a poco la resistencia.' },
   { id: 'Cat_Stretch', st: true, n: 'Gato-vaca', t: '8 repeticiones lentas, respirando con el movimiento.' },
   { id: 'Worlds_Greatest_Stretch', st: true, n: 'El mejor estiramiento del mundo', t: '4 por lado, despacio.' },
   { id: 'Bodyweight_Squat', n: 'Sentadilla sin peso', t: '10 repeticiones suaves.' },
@@ -82,53 +86,34 @@ const CALENTAMIENTO = [
 // s = series · r = repeticiones [mín, máx] · seg = segundos · d = descanso (s)
 // fijo = peso ligero que no sube · uni = por cada lado
 const SESIONES = {
-  L: { dia: 'Lunes', n: 'Pierna completa', c: '#8CBF5A', items: [
-    { id: 'Smith_Machine_Squat', s: 3, r: [10, 12], d: 90 },
-    { id: 'Barbell_Hip_Thrust', s: 3, r: [12, 15], d: 90 },
-    { id: 'Lying_Leg_Curls', s: 3, r: [10, 12], d: 75 },
-    { id: 'Thigh_Adductor', s: 3, r: [12, 15], d: 60 },
-    { id: 'Thigh_Abductor', s: 3, r: [12, 15], d: 60 },
+  L: { dia: 'Lunes', n: 'Pierna fuerte', c: '#8CBF5A', items: [
+    { id: 'Smith_Machine_Squat', s: 3, r: [10, 15], d: 90 },
+    { id: 'Barbell_Hip_Thrust', s: 3, r: [10, 15], d: 90 },
+    { id: 'Split_Squat_with_Dumbbells', s: 3, r: [10, 12], d: 75, uni: true },
+    { id: 'Lying_Leg_Curls', s: 3, r: [10, 15], d: 75 },
     { id: 'Seated_Calf_Raise', s: 2, r: [15, 15], d: 60, fijo: true },
   ] },
-  X: { dia: 'Miércoles', n: 'Espalda, pecho y abdomen', c: '#5AACCE', items: [
-    { id: 'Wide-Grip_Lat_Pulldown', s: 3, r: [8, 12], d: 90 },
-    { id: 'Dumbbell_Incline_Row', s: 3, r: [8, 12], d: 75 },
-    { id: 'Straight-Arm_Pulldown', s: 3, r: [12, 15], d: 60 },
-    { id: 'Leverage_Chest_Press', s: 3, r: [10, 12], d: 75 },
-    { id: 'Leverage_Shoulder_Press', s: 3, r: [10, 12], d: 75 },
-    { id: 'Plank', s: 3, seg: [30, 45], d: 45 },
-    { id: 'Crunches', s: 3, r: [15, 20], d: 45 },
+  X: { dia: 'Miércoles', n: 'Espalda y core para la bici', c: '#5AACCE', items: [
+    { id: 'Wide-Grip_Lat_Pulldown', s: 3, r: [10, 15], d: 75 },
+    { id: 'Dumbbell_Incline_Row', s: 3, r: [10, 15], d: 75 },
+    { id: 'Leverage_Chest_Press', s: 2, r: [10, 15], d: 60 },
+    { id: 'Leverage_Shoulder_Press', s: 2, r: [10, 15], d: 60 },
+    { id: 'Pallof_Press', s: 2, r: [12, 15], d: 45, uni: true },
+    { id: 'Side_Bridge', s: 2, seg: [20, 40], d: 45, uni: true },
+    { id: 'Farmers_Walk', s: 3, seg: [30, 45], d: 60 },
   ] },
-  V: { dia: 'Viernes', n: 'Glúteo y femoral', c: '#D4784E', items: [
-    { id: 'Split_Squat_with_Dumbbells', s: 3, r: [8, 10], d: 90, uni: true },
-    { id: 'Butt_Lift_Bridge', s: 3, r: [15, 20], d: 60 },
-    { id: 'One-Legged_Cable_Kickback', s: 3, r: [12, 15], d: 45, uni: true },
-    { id: 'Seated_Leg_Curl', s: 3, r: [10, 12], d: 75 },
-    { id: 'Plie_Dumbbell_Squat', s: 3, r: [10, 12], d: 75 },
-    { id: 'Plank', s: 3, seg: [30, 45], d: 45 },
-    { id: 'Side_Bridge', s: 2, seg: [20, 30], d: 45, uni: true },
+  V: { dia: 'Viernes', n: 'Suave antes de la bici', c: '#D4784E', cardio: { id: 'Bicycling_Stationary', min: 25, n: 'Bici estática', t: 'Pedaleo suave, cadencia alta (85-95 rpm) y poca resistencia. Mañana hay salida: hoy solo soltar piernas.' }, items: [
+    { id: 'Butt_Lift_Bridge', s: 2, r: [12, 15], d: 45 },
+    { id: 'Thigh_Abductor', s: 2, r: [12, 15], d: 45 },
+    { id: 'Plank', s: 2, seg: [30, 45], d: 45 },
   ] },
 };
-// ---------- CAMBIO TEMPORAL POR TRABAJO (16-29 nov 2026): martes y jueves, cuerpo completo ----------
+// Cambio temporal por trabajo (16-29 nov 2026): martes = pierna fuerte, jueves = espalda y core
 const CAMBIOS = { desde: '2026-11-16', hasta: '2026-11-29', dias: { 1: 'A', 3: 'B' } };
-Object.assign(SESIONES, {
-  A: { dia: 'Martes (temporal)', n: 'Cuerpo completo A', c: '#8CBF5A', items: [
-    { id: 'Split_Squat_with_Dumbbells', s: 3, r: [8, 10], d: 90, uni: true },
-    { id: 'Seated_Leg_Curl', s: 3, r: [10, 12], d: 75 },
-    { id: 'Leverage_Chest_Press', s: 3, r: [10, 12], d: 75 },
-    { id: 'Wide-Grip_Lat_Pulldown', s: 3, r: [8, 10], d: 90 },
-    { id: 'Plank', s: 3, seg: [35, 40], d: 45 },
-  ] },
-  B: { dia: 'Jueves (temporal)', n: 'Cuerpo completo B', c: '#D4784E', items: [
-    { id: 'Plie_Dumbbell_Squat', s: 3, r: [10, 12], d: 75 },
-    { id: 'Butt_Lift_Bridge', s: 3, r: [10, 12], d: 60 },
-    { id: 'One-Legged_Cable_Kickback', s: 2, r: [12, 15], d: 45, uni: true },
-    { id: 'Seated_Cable_Rows', s: 3, r: [8, 10], d: 75 },
-    { id: 'Leverage_Shoulder_Press', s: 3, r: [10, 12], d: 75 },
-    { id: 'Side_Bridge', s: 2, seg: [20, 30], d: 45, uni: true },
-  ] },
-});
-const CARDIO = { id: 'Running_Treadmill', min: 12, t: 'Andar rápido en cuesta (6-10 %) o trote suave. Zona 2: puedes hablar.' };
+SESIONES.A = Object.assign({}, SESIONES.L, { dia: 'Martes (temporal)' });
+SESIONES.B = Object.assign({}, SESIONES.X, { dia: 'Jueves (temporal)' });
+const CARDIO = { id: 'Bicycling_Stationary', min: 12, n: 'Bici estática', t: 'Suave, en zona 2: puedes hablar. Cadencia alta (85-95 rpm) y poca resistencia. Sin impacto para las rodillas.' };
+const cardioDe = ses => (SESIONES[ses] && SESIONES[ses].cardio) || CARDIO;
 
 const FASES = [
   { n: 'Vuelta', de: 1, a: 4, c: '#8CBF5A', t: 'Aprender la técnica y coger el hábito. Pesos cómodos, sin ir al límite.' },
