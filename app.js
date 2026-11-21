@@ -641,7 +641,7 @@ function importar() {
 render();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').then(r => {
-    const fotos = [...new Set([...Object.values(SESIONES).flatMap(S => S.items.map(i => i.id)), CARDIO.id, 'Farmers_Walk', ...ESTIRAMIENTOS, ...CALENTAMIENTO.filter(c => c.id).map(c => c.id)])].flatMap(id => [im(id, 0), im(id, 1)]);
+    const fotos = [...new Set([...Object.values(SESIONES).flatMap(S => S.items.map(i => i.id)), CARDIO.id, ...ESTIRAMIENTOS, ...CALENTAMIENTO.filter(c => c.id).map(c => c.id)])].flatMap(id => [im(id, 0), im(id, 1)]);
     navigator.serviceWorker.ready.then(reg => reg.active && reg.active.postMessage({ fotos }));
   }).catch(() => { });
 }
