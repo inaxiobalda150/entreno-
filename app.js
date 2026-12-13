@@ -6,7 +6,9 @@ const DN = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Do
 const DC = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
-let DB = { v: 1, ses: {}, hist: {}, sal: {}, car: {}, pesos: [], fav: [], draft: null };
+// Campos nuevos (check, adapt, ultimaCopia) se añaden sin tocar los existentes:
+// la clave y la estructura anterior se conservan para no perder el historial guardado.
+let DB = { v: 1, ses: {}, hist: {}, sal: {}, car: {}, pesos: [], fav: [], draft: null, check: {}, adapt: {}, ultimaCopia: null };
 try { const r = localStorage.getItem(KEY); if (r) DB = Object.assign(DB, JSON.parse(r)); } catch (e) { }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { toast('No se ha podido guardar'); } }
 
@@ -61,12 +63,37 @@ function rutina(r, d) {
 const hechoGym = d => DB.ses[key(d)];
 function hecho(d) { const p = planDia(d), k = key(d); if (p.t === 'gym') return !!DB.ses[k]; if (p.t === 'salida') return !!DB.sal[k]; if (p.t === 'cardio') return !!DB.car[k]; return false; }
 
+// ---------- adaptación: check-in, sesiones falladas y cumplimiento semanal ----------
+// Escala 1-5 donde 5 es lo mejor en los tres: sueño, cansancio (5 = fresco) y piernas (5 = frescas).
+function recomendacionCheck(c) {
+  if (!c || !c.sueno || !c.cansancio || !c.piernas) return null;
+  const media = (c.sueno + c.cansancio + c.piernas) / 3, minimo = Math.min(c.sueno, c.cansancio, c.piernas);
+  if (media < 3 || minimo === 1) return { nivel: 'rojo', txt: 'Hoy no fuerces: cambia la sesión por descanso o 30 min muy suaves. Dormir y recuperar también entrena.' };
+  if (media < 4) return { nivel: 'ambar', txt: 'Haz la sesión acortada: una serie menos por ejercicio o la salida un 25 % más corta y suave, sin apretar.' };
+  return { nivel: 'verde', txt: 'Estás bien: haz la sesión como toca.' };
+}
+function cumplimientoSemana(w) {
+  if (w < 1 || w > 20) return null;
+  const lm = addD(parse(INICIO), (w - 1) * 7); let total = 0, hechas = 0;
+  for (let i = 0; i < 7; i++) { const d = addD(lm, i), p = planDia(d); if (p.t !== 'descanso' && p.t !== 'libre') { total++; if (hecho(d)) hechas++; } }
+  return total ? { total, hechas, pct: hechas / total } : null;
+}
+// Si la semana pasada se cumplió menos del 70 %, esta semana no se sube carga ni duración.
+function noSubirEstaSemana() {
+  const w = semana(hoy()); if (w < 2 || w > 20) return false;
+  const c = cumplimientoSemana(w - 1); return !!c && c.pct < 0.7;
+}
+function proximoDescanso(desde) {
+  for (let i = 1; i <= 7; i++) { const d = addD(desde, i), p = planDia(d); if (p.t === 'descanso') return d; }
+  return null;
+}
+
 // ---------- pesos que suben solos ----------
 function sugerencia(id) {
   const h = DB.hist[id]; if (!h || !h.length) return { kg: null, nuevo: true };
   const u = h[h.length - 1], e = EJ[id];
   const top = u.reps.length && u.reps.every(r => r >= u.top);
-  if (top && u.feel !== 'duro') return { kg: u.kg + e.inc, sube: true, antes: u };
+  if (top && u.feel !== 'duro' && !noSubirEstaSemana()) return { kg: u.kg + e.inc, sube: true, antes: u };
   return { kg: u.kg, antes: u };
 }
 
@@ -93,6 +120,11 @@ function vHoy(m) {
   $('.gear', m).onclick = ajustes;
   if (DB.draft && DB.draft.k !== key(t)) DB.draft = null;
   m.append(tarjetaHoy(t));
+  m.append(tarjetaCheckin(t));
+  const avisoSemana = tarjetaNoSubir(); if (avisoSemana) m.append(avisoSemana);
+  const avisoFallada = tarjetaFallada(t); if (avisoFallada) m.append(avisoFallada);
+  const avisoMovida = tarjetaMovida(t); if (avisoMovida) m.append(avisoMovida);
+  const avisoCopia = tarjetaCopia(); if (avisoCopia) m.append(avisoCopia);
   // anillos de la semana
   const lm = lunes(t); let gP = 0, gH = 0, sP = 0, sH = 0;
   for (let i = 0; i < 7; i++) { const d = addD(lm, i), p = planDia(d), k = key(d); if (p.t === 'gym' || p.t === 'cardio') { gP++; if (hecho(d)) gH++; } if (p.t === 'salida') { sP += p.s.h * 60; if (DB.sal[k]) sH += DB.sal[k].min || 0; } }
@@ -126,15 +158,77 @@ function vHoy(m) {
   const dias = Math.round((parse(MONEGROS) - t) / DAY);
   if (dias >= 0) {
     const tot = (parse(MONEGROS) - parse(INICIO)) / DAY, fr = Math.max(0, Math.min(1, 1 - dias / tot));
-    m.append(el(`<div class="card"><div class="row"><div class="grow"><div class="lb">ORBEA MONEGROS</div><div class="big">${dias}<small> días</small></div></div><div class="mut small" style="text-align:right">${fmt(parse(MONEGROS))}<br>confirma la fecha</div></div>
+    m.append(el(`<div class="card"><div class="row"><div class="grow"><div class="lb">ORBEA MONEGROS</div><div class="big">${dias}<small> días</small></div></div><div class="mut small" style="text-align:right">🏁 ${fmt(parse(MONEGROS))}<br>fecha por confirmar<br>en la web oficial</div></div>
       <div class="phbar">${FASES.map(f => `<span style="flex:${f.a - f.de + 1};background:${f.c};opacity:${w > f.a ? 1 : w >= f.de ? .9 : .25}"></span>`).join('')}</div>
       <div class="phlab">${FASES.map(f => `<span style="flex:${f.a - f.de + 1}">${f.n === 'Construcción' ? 'Constr.' : f.n === 'Específica' ? 'Esp.' : f.n === 'Afinado' ? 'Af.' : f.n}</span>`).join('')}</div>
       <div class="prog"><span style="width:${(fr * 100).toFixed(1)}%"></span></div></div>`));
   }
 }
+function tarjetaCheckin(t) {
+  const k = key(t), c = (DB.check && DB.check[k]) || {};
+  const filas = [['sueno', 'Sueño', '1 mal · 5 genial'], ['cansancio', 'Cansancio', '1 agotado · 5 fresco'], ['piernas', 'Piernas', '1 cargadas · 5 frescas']];
+  const rec = recomendacionCheck(c);
+  const card = el(`<div class="card"><div class="lb">¿CÓMO ESTÁS HOY?</div>
+    ${filas.map(([campo, nombre, ayuda]) => `<div class="row" style="margin-top:8px"><div class="grow"><b>${nombre}</b><div class="small mut">${ayuda}</div></div><div class="row" data-campo="${campo}">${[1, 2, 3, 4, 5].map(n => `<button class="btn ghost sm ${c[campo] === n ? 'sel' : ''}" data-n="${n}" aria-label="${nombre} ${n} de 5">${n}</button>`).join('')}</div></div>`).join('')}
+    ${rec ? `<div class="small" style="margin-top:10px">${rec.nivel === 'verde' ? '🟢' : rec.nivel === 'ambar' ? '🟠' : '🔴'} ${rec.txt}</div>` : '<div class="small mut" style="margin-top:10px">Toca los tres y te digo si hoy toca normal, acortado o descanso.</div>'}
+  </div>`);
+  card.querySelectorAll('[data-campo] button').forEach(b => b.onclick = () => {
+    DB.check = DB.check || {}; DB.check[k] = Object.assign({}, DB.check[k], { [b.parentElement.dataset.campo]: +b.dataset.n });
+    save(); render();
+  });
+  return card;
+}
+function tarjetaNoSubir() {
+  if (!noSubirEstaSemana()) return null;
+  const c = cumplimientoSemana(semana(hoy()) - 1);
+  return el(`<div class="card note"><div class="lb">SEMANA DE CONSOLIDAR</div><div class="small">La semana pasada cumpliste ${c.hechas} de ${c.total} sesiones (${Math.round(c.pct * 100)} %). Esta semana no subas kilos ni duración: repite carga y busca cumplir.</div></div>`);
+}
+function tarjetaFallada(t) {
+  // Solo la sesión fallada más reciente de los últimos 3 días, y solo si no está ya resuelta.
+  for (let i = 1; i <= 3; i++) {
+    const d = addD(t, -i), p = planDia(d), k = key(d);
+    if (p.t === 'descanso' || p.t === 'libre' || hecho(d)) continue;
+    if (DB.adapt && DB.adapt[k]) return null;
+    const destino = proximoDescanso(t);
+    const card = el(`<div class="card note"><div class="lb">SESIÓN SIN HACER</div>
+      <div class="small">El ${DN[di(d)].toLowerCase()} tocaba «${titulo(p)}» y no se hizo. No la acumules con otra fuerte: o se mueve a un descanso o se da por perdida, y a seguir.</div>
+      <div class="row gap" style="margin-top:8px">${destino ? `<button class="btn ghost sm" id="fm">Mover al ${DN[di(destino)].toLowerCase()} ${fmt(destino)}</button>` : ''}<button class="btn ghost sm" id="fp">Dar por perdida</button></div></div>`);
+    const bm = $('#fm', card); if (bm) bm.onclick = () => { DB.adapt = DB.adapt || {}; DB.adapt[k] = { estado: 'movida', a: key(destino) }; save(); render(); toast('Movida al día de descanso'); };
+    $('#fp', card).onclick = () => { DB.adapt = DB.adapt || {}; DB.adapt[k] = { estado: 'perdida' }; save(); render(); toast('Perdida y olvidada. A por la siguiente.'); };
+    return card;
+  }
+  return null;
+}
+function tarjetaMovida(t) {
+  const k = key(t), origen = Object.keys(DB.adapt || {}).find(o => DB.adapt[o].estado === 'movida' && DB.adapt[o].a === k && !hecho(parse(o)));
+  if (!origen) return null;
+  const d = parse(origen), p = planDia(d);
+  const card = el(`<div class="card hi"><div class="lb">SESIÓN MOVIDA A HOY</div><div class="small">«${titulo(p)}» del ${DN[di(d)].toLowerCase()} ${fmt(d)}. Hazla suave, sin recuperar lo perdido a lo bruto.</div><button class="btn sm wide" id="mv">ABRIRLA</button></div>`);
+  $('#mv', card).onclick = () => abrirDia(d);
+  return card;
+}
+function diasSinCopia() {
+  if (!DB.ultimaCopia) return null;
+  return Math.floor((hoy() - parse(DB.ultimaCopia)) / DAY);
+}
+function tarjetaCopia() {
+  const dias = diasSinCopia();
+  if (dias != null && dias <= 7) return null;
+  const card = el(`<div class="card note"><div class="lb">COPIA DE SEGURIDAD</div><div class="small">${dias == null ? 'Aún no has guardado ninguna copia. Tus datos solo están en este móvil.' : `Hace ${dias} días de tu última copia.`} Guarda una ahora y no pierdes el historial si cambias de móvil.</div><button class="btn sm wide" id="cp">⬇ GUARDAR COPIA AHORA</button></div>`);
+  $('#cp', card).onclick = () => { exportarCopia(); render(); };
+  return card;
+}
+function exportarCopia() {
+  DB.ultimaCopia = key(hoy()); save();
+  const b = new Blob([JSON.stringify(DB)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(b);
+  a.download = `monegros27-copia-${key(hoy())}.json`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  toast('Copia guardada');
+}
 function titulo(p) {
   if (p.t === 'gym') return `🏋️ ${RUTINAS[p.r].n} · ${RUTINAS[p.r].sub.split(',')[0]}`;
-  if (p.t === 'salida') return `${p.s.tipo === 'btt' ? '🚵 BTT' : p.s.tipo === 'monte' ? '🥾 Monte' : '🏁'} · ${p.s.txt}`;
+  if (p.t === 'salida') return p.s.tipo === 'carrera' ? '🏁 ORBEA MONEGROS · DÍA DE CARRERA' : `${p.s.tipo === 'btt' ? '🚵 BTT' : '🥾 Monte'} · ${p.s.txt}`;
   if (p.t === 'cardio') return `🚴 ${p.n} · ${p.min} min`;
   if (p.t === 'carrera') return '🏁 Monegros';
   return p.txt || 'Descanso';
@@ -156,9 +250,10 @@ function tarjetaHoy(t) {
   }
   if (p.t === 'salida') {
     const s = p.s, r = DB.sal[k];
-    const c = el(`<div class="hero" style="--c:#4cc9f0"><div class="hfoto big"><span class="hic">${s.tipo === 'monte' ? '🥾' : s.tipo === 'carrera' ? '🏁' : '🚵'}</span><span class="hpill">${s.tipo === 'monte' ? 'MONTE' : s.tipo === 'carrera' ? 'MONEGROS' : 'BTT'}${s.h ? ' · ' + hm(s.h).toUpperCase() : ''}</span></div>
-      <div class="hb"><div class="grow"><b>${s.txt}</b><div class="mut small">${r ? `Hecho · ${r.min} min${r.km ? ' · ' + num(r.km) + ' km' : ''}${r.des ? ' · ' + r.des + ' m' : ''} · ${r.sens}` : 'Ritmo suave: que puedas hablar. Come y bebe cada 30-45 min.'}</div></div></div>
-      <button class="btn big wide">${r ? 'EDITAR' : 'APUNTAR LA SALIDA'}</button></div>`);
+    const esCarrera = s.tipo === 'carrera';
+    const c = el(`<div class="hero" style="--c:${esCarrera ? '#ff5d73' : '#4cc9f0'}"><div class="hfoto big"><span class="hic">${s.tipo === 'monte' ? '🥾' : esCarrera ? '🏁' : '🚵'}</span><span class="hpill">${s.tipo === 'monte' ? 'MONTE' : esCarrera ? '🏁 DÍA DE CARRERA · ORBEA MONEGROS' : 'BTT'}${s.h ? ' · ' + hm(s.h).toUpperCase() : ''}</span></div>
+      <div class="hb"><div class="grow"><b>${esCarrera ? '🏁 ORBEA MONEGROS' : s.txt}</b><div class="mut small">${r ? `Hecho · ${r.min} min${r.km ? ' · ' + num(r.km) + ' km' : ''}${r.des ? ' · ' + r.des + ' m' : ''}${r.pulso ? ' · ♥ ' + r.pulso : ''} · ${r.sens}` : esCarrera ? 'El día grande. Fecha por confirmar en la web oficial: si cambia, hay que mover esta semana.' : 'Ritmo suave: que puedas hablar. Come y bebe cada 30-45 min.'}</div></div></div>
+      <button class="btn big wide">${r ? 'EDITAR' : esCarrera ? 'APUNTAR LA CARRERA' : 'APUNTAR LA SALIDA'}</button></div>`);
     $('.btn', c).onclick = () => apuntarSalida(t); return c;
   }
   if (p.t === 'cardio') {
@@ -353,22 +448,79 @@ function resumen(k, recien) {
 }
 
 // ---------- salidas ----------
+// Lee un GPX de Garmin/Strava sin librerías: tiempo, distancia, desnivel positivo y pulso medio si lo trae.
+function parseGPX(texto) {
+  const bloques = texto.match(/<trkpt\b[^>]*>[\s\S]*?<\/trkpt>|<trkpt\b[^>]*\/>/g) || [];
+  const pts = [];
+  for (const b of bloques) {
+    const lat = parseFloat((b.match(/\blat="([-\d.]+)"/) || [])[1]);
+    const lon = parseFloat((b.match(/\blon="([-\d.]+)"/) || [])[1]);
+    if (!isFinite(lat) || !isFinite(lon)) continue;
+    const ele = parseFloat((b.match(/<ele>([-\d.]+)<\/ele>/) || [])[1]);
+    const t = (b.match(/<time>([^<]+)<\/time>/) || [])[1];
+    const hr = parseFloat((b.match(/<(?:[\w-]+:)?hr>(\d+(?:\.\d+)?)<\/(?:[\w-]+:)?hr>/) || [])[1]);
+    pts.push({ lat, lon, ele: isFinite(ele) ? ele : null, t: t ? Date.parse(t) : null, hr: isFinite(hr) && hr > 0 ? hr : null });
+  }
+  if (pts.length < 2) return null;
+  const R = 6371000, rad = x => x * Math.PI / 180;
+  let metros = 0, desnivel = 0, refEle = pts.find(p => p.ele != null)?.ele ?? null;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const dLat = rad(b.lat - a.lat), dLon = rad(b.lon - a.lon);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
+    metros += 2 * R * Math.asin(Math.sqrt(h));
+    // Umbral de 3 m para que el ruido del GPS no infle el desnivel.
+    if (b.ele != null && refEle != null) { if (b.ele - refEle >= 3) { desnivel += b.ele - refEle; refEle = b.ele; } else if (refEle - b.ele >= 3) refEle = b.ele; }
+  }
+  const tiempos = pts.map(p => p.t).filter(t => t != null && isFinite(t));
+  const pulsos = pts.map(p => p.hr).filter(x => x != null);
+  return {
+    min: tiempos.length > 1 ? Math.round((Math.max(...tiempos) - Math.min(...tiempos)) / 60000) : 0,
+    km: Math.round(metros / 100) / 10,
+    des: Math.round(desnivel),
+    pulso: pulsos.length ? Math.round(pulsos.reduce((a, x) => a + x, 0) / pulsos.length) : 0,
+    fecha: tiempos.length ? key(new Date(Math.min(...tiempos))) : null,
+  };
+}
 function apuntarSalida(d) {
   const p = planDia(d), k = key(d), r = DB.sal[k] || {}, s = p.s || { tipo: 'btt', h: 2, txt: 'Salida' };
-  const o = overlay(s.tipo === 'monte' ? '🥾 Monte' : '🚵 BTT', `${DN[di(d)]} ${fmt(d)} · toca: ${s.h ? hm(s.h) : s.txt}`);
-  o.b.innerHTML = `<div class="card">${s.txt}</div>
+  const o = overlay(s.tipo === 'monte' ? '🥾 Monte' : s.tipo === 'carrera' ? '🏁 Orbea Monegros' : '🚵 BTT', `${DN[di(d)]} ${fmt(d)} · toca: ${s.h ? hm(s.h) : s.txt}`);
+  o.b.innerHTML = `<div class="card">${s.tipo === 'carrera' ? '🏁 <b>Día de carrera: ORBEA MONEGROS.</b> Fecha por confirmar en la web oficial.' : s.txt}</div>
+    <div class="card"><div class="lb">SIN TECLEAR</div><div class="small mut">Importa el GPX de Garmin o Strava y relleno tiempo, kilómetros, desnivel y pulso medio. O usa el registro rápido: solo duración y sensación.</div>
+    <div class="row gap" style="margin-top:8px"><button class="btn ghost sm" id="gpx">⬆ Importar GPX</button><button class="btn ghost sm" id="rapido">⚡ Registro rápido</button></div>
+    <div class="small" id="gpxmsg" style="margin-top:6px"></div></div>
     <div class="grid2"><label class="fld"><span>Minutos</span><input id="sm" type="number" inputmode="numeric" value="${r.min || Math.round(s.h * 60) || ''}"></label>
     <label class="fld"><span>Kilómetros</span><input id="sk" type="number" inputmode="decimal" step="0.1" value="${r.km || ''}"></label>
-    <label class="fld"><span>Desnivel (m)</span><input id="sd" type="number" inputmode="numeric" value="${r.des || ''}"></label></div>
+    <label class="fld"><span>Desnivel (m)</span><input id="sd" type="number" inputmode="numeric" value="${r.des || ''}"></label>
+    <label class="fld"><span>Pulso medio (opcional)</span><input id="sp" type="number" inputmode="numeric" value="${r.pulso || ''}"></label></div>
     <div class="lb" style="margin-top:12px">¿QUÉ TAL?</div><div class="row gap" id="ss">${['Bien', 'Normal', 'Cansado', 'Molestia'].map(x => `<button class="btn ghost sm ${(r.sens || 'Bien') === x ? 'sel' : ''}">${x}</button>`).join('')}</div>
-    <label class="fld"><span>Nota (opcional)</span><input id="sn" value="${r.nota || ''}"></label>
+    <label class="fld"><span>Nota (opcional)</span><input id="sn" value="${(r.nota || '').replace(/"/g, '&quot;')}"></label>
     <button class="btn big wide" id="sg">GUARDAR</button>${DB.sal[k] ? '<button class="btn ghost wide danger" id="sb">Borrar</button>' : ''}`;
   let sens = r.sens || 'Bien';
   o.b.querySelectorAll('#ss button').forEach(b => b.onclick = () => { sens = b.textContent; o.b.querySelectorAll('#ss button').forEach(x => x.classList.toggle('sel', x === b)); });
-  $('#sg', o.b).onclick = () => {
-    const n = id => parseFloat(String($(id, o.b).value).replace(',', '.')) || 0;
-    DB.sal[k] = { tipo: s.tipo, min: n('#sm'), km: n('#sk'), des: n('#sd'), sens, nota: $('#sn', o.b).value.trim() }; save(); o.close(); render();
+  const n = id => parseFloat(String($(id, o.b).value).replace(',', '.')) || 0;
+  const guardar = (rapido) => {
+    if (!n('#sm')) return toast('Pon al menos los minutos');
+    DB.sal[k] = rapido
+      ? { tipo: s.tipo, min: n('#sm'), km: r.km || 0, des: r.des || 0, pulso: r.pulso || 0, sens, nota: r.nota || '' }
+      : { tipo: s.tipo, min: n('#sm'), km: n('#sk'), des: n('#sd'), pulso: n('#sp'), sens, nota: $('#sn', o.b).value.trim() };
+    save(); o.close(); render();
     toast(sens === 'Molestia' ? 'Apuntado. Con molestia, la próxima más suave.' : '¡Salida apuntada!');
+  };
+  $('#sg', o.b).onclick = () => guardar(false);
+  $('#rapido', o.b).onclick = () => guardar(true);
+  $('#gpx', o.b).onclick = () => {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = '.gpx,application/gpx+xml,text/xml';
+    i.onchange = () => i.files[0] && i.files[0].text().then(texto => {
+      const g = parseGPX(texto);
+      if (!g) return toast('Ese archivo no parece un GPX con ruta');
+      if (g.min) $('#sm', o.b).value = g.min;
+      if (g.km) $('#sk', o.b).value = g.km;
+      if (g.des) $('#sd', o.b).value = g.des;
+      if (g.pulso) $('#sp', o.b).value = g.pulso;
+      $('#gpxmsg', o.b).textContent = `GPX leído: ${g.min} min · ${num(g.km)} km · ${g.des} m${g.pulso ? ' · ♥ ' + g.pulso : ' · sin pulso en el archivo'}${g.fecha && g.fecha !== k ? ` · ojo, el GPX es del ${fmt(parse(g.fecha))}` : ''}. Revisa y pulsa Guardar.`;
+    }).catch(() => toast('No he podido leer ese archivo'));
+    i.click();
   };
   const del = $('#sb', o.b); if (del) del.onclick = () => { delete DB.sal[k]; save(); o.close(); render(); };
 }
@@ -385,7 +537,7 @@ function vPlan(m) {
     const lm = addD(parse(INICIO), (w - 1) * 7), f = faseDe(w), ab = planAbierta === w;
     let hechos = 0, total = 0;
     for (let i = 0; i < 7; i++) { const d = addD(lm, i), p = planDia(d); if (p.t !== 'descanso' && p.t !== 'libre') { total++; if (hecho(d)) hechos++; } }
-    const c = el(`<div class="card wk ${ab ? 'open' : ''} ${w === wh ? 'cur' : ''}" style="--c:${f.c}"><button class="wh"><span class="wn">${w}</span><div class="grow"><b>${fmt(lm)} - ${fmt(addD(lm, 6))}</b><div class="small mut">${f.n}${descarga(w) ? ' · descarga' : ''}${w === wh ? ' · ESTA SEMANA' : ''}</div></div><span class="small ${hechos === total && total ? 'acc' : 'mut'}">${hechos}/${total}</span></button></div>`);
+    const c = el(`<div class="card wk ${ab ? 'open' : ''} ${w === wh ? 'cur' : ''}" style="--c:${f.c}"><button class="wh"><span class="wn">${w}</span><div class="grow"><b>${fmt(lm)} - ${fmt(addD(lm, 6))}</b><div class="small mut">${f.n}${descarga(w) ? ' · descarga' : ''}${w === wh ? ' · ESTA SEMANA' : ''}${w === 20 ? ' · 🏁 carrera el sábado (fecha por confirmar)' : ''}${w === wh && noSubirEstaSemana() ? ' · sin subir carga: semana pasada &lt;70 %' : ''}</div></div><span class="small ${hechos === total && total ? 'acc' : 'mut'}">${hechos}/${total}</span></button></div>`);
     $('.wh', c).onclick = () => { planAbierta = ab ? 0 : w; render(); };
     if (ab) {
       const l = el('<div class="list"></div>');
@@ -436,7 +588,7 @@ function vProg(m) {
     hist.forEach(h => {
       const d = parse(h.k);
       if (h.t === 'g') { const S = DB.ses[h.k]; const r = el(`<button class="li"><span class="dn">${fmt(d)}</span><span class="grow">🏋️ ${RUTINAS[S.r].n} · ${Math.round(S.dur)} min · ${num(S.vol / 1000)} t</span><span class="mut">›</span></button>`); r.onclick = () => resumen(h.k); l.append(r); }
-      else { const S = DB.sal[h.k]; const r = el(`<button class="li"><span class="dn">${fmt(d)}</span><span class="grow">${S.tipo === 'monte' ? '🥾' : '🚵'} ${S.min} min${S.km ? ' · ' + num(S.km) + ' km' : ''}${S.des ? ' · ' + S.des + ' m' : ''} · ${S.sens}</span><span class="mut">›</span></button>`); r.onclick = () => apuntarSalida(d); l.append(r); }
+      else { const S = DB.sal[h.k]; const r = el(`<button class="li"><span class="dn">${fmt(d)}</span><span class="grow">${S.tipo === 'monte' ? '🥾' : S.tipo === 'carrera' ? '🏁' : '🚵'} ${S.min} min${S.km ? ' · ' + num(S.km) + ' km' : ''}${S.des ? ' · ' + S.des + ' m' : ''}${S.pulso ? ' · ♥ ' + S.pulso : ''} · ${S.sens}</span><span class="mut">›</span></button>`); r.onclick = () => apuntarSalida(d); l.append(r); }
     });
     m.append(l);
   }
@@ -513,12 +665,13 @@ function verReceta(i) {
 // ---------- AJUSTES ----------
 function ajustes() {
   const o = overlay('Ajustes', 'Monegros 27 · v1');
-  o.b.innerHTML = `<div class="card"><div class="lb">COPIA DE SEGURIDAD</div><div class="small mut">Tus datos solo están en este móvil. Guarda una copia de vez en cuando (y antes de cambiar de móvil).</div>
+  o.b.innerHTML = `<div class="card"><div class="lb">COPIA DE SEGURIDAD</div><div class="small mut">Tus datos solo están en este móvil. Guarda una copia cada semana (la app te avisa en Hoy si pasan más de 7 días) y antes de cambiar de móvil.</div>
+    <div class="small" style="margin-top:6px">${DB.ultimaCopia ? `Última copia: ${fmt(parse(DB.ultimaCopia))} (hace ${diasSinCopia()} días)` : 'Aún no has guardado ninguna copia.'}</div>
     <div class="row gap" style="margin-top:8px"><button class="btn sm" id="ex">⬇ Guardar copia</button><button class="btn ghost sm" id="im">⬆ Cargar copia</button></div></div>
-    <div class="card"><div class="lb">PLAN</div><div class="small">Empieza el lunes 7 de diciembre de 2026. Monegros: ${fmt(parse(MONEGROS))} de 2027 (confirma la fecha cuando la publiquen y me lo dices).</div></div>
+    <div class="card"><div class="lb">PLAN</div><div class="small">Empieza el lunes 7 de diciembre de 2026. 🏁 Monegros: ${fmt(parse(MONEGROS))} de 2027, fecha por confirmar en la web oficial.</div></div>
     <button class="btn ghost wide danger" id="bo">Borrar todos mis datos</button>`;
-  $('#ex', o.b).onclick = () => { const b = new Blob([JSON.stringify(DB)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `monegros27-copia-${key(hoy())}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); };
-  $('#im', o.b).onclick = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = () => i.files[0] && i.files[0].text().then(t => { try { const d = JSON.parse(t); if (!d.v || !d.ses) throw 0; if (!confirm('Esto sustituye tus datos por los de la copia. ¿Seguro?')) return; DB = Object.assign({ v: 1, ses: {}, hist: {}, sal: {}, car: {}, pesos: [], fav: [], draft: null }, d); save(); o.close(); render(); toast('Copia cargada'); } catch (e) { toast('Ese archivo no es una copia de esta app'); } }); i.click(); };
+  $('#ex', o.b).onclick = () => { exportarCopia(); ajustes(); o.close(); };
+  $('#im', o.b).onclick = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = () => i.files[0] && i.files[0].text().then(t => { try { const d = JSON.parse(t); if (!d.v || !d.ses) throw 0; if (!confirm('Esto sustituye tus datos por los de la copia. ¿Seguro?')) return; DB = Object.assign({ v: 1, ses: {}, hist: {}, sal: {}, car: {}, pesos: [], fav: [], draft: null, check: {}, adapt: {}, ultimaCopia: null }, d); save(); o.close(); render(); toast('Copia cargada'); } catch (e) { toast('Ese archivo no es una copia de esta app'); } }); i.click(); };
   $('#bo', o.b).onclick = () => { if (confirm('Se borran entrenos, pesos y salidas. No hay vuelta atrás. ¿Seguro?')) { localStorage.removeItem(KEY); location.reload(); } };
 }
 
