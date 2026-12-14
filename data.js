@@ -1,7 +1,7 @@
 // ===== DATOS DEL PLAN MONEGROS 2027 (los mismos que la hoja) =====
 'use strict';
 const INICIO = '2026-12-07';          // lunes de la semana 1
-const MONEGROS = '2027-04-24';        // sábado de la semana 20 (confirmar fecha)
+const MONEGROS = '2027-04-24';        // sábado de la semana 20, Sariñena (fecha confirmada)
 const PESO_OBJ = 72.5;
 
 // Fases por semana
@@ -42,27 +42,27 @@ const FINDE = {
 const EJ = {
   Smith_Machine_Squat: { n: 'Sentadilla en multipower', g: true, inc: 5, d: 120, pierna: true,
     t: ['Pies un poco por delante de la barra, a la anchura de los hombros.', 'Baja hasta que el muslo quede paralelo al suelo, con la espalda recta.', 'Sube con decisión empujando con todo el pie.'] },
-  Leg_Press_1: { n: 'Prensa a una pierna', img: 'Leg_Press', g: true, inc: 5, d: 120, uni: true, pierna: true,
+  Leg_Press_1: { n: 'Prensa a una pierna', img: 'Leg_Press', g: true, inc: 5, d: 90, uni: true, pierna: true,
     t: ['Un pie en el centro de la plataforma y el otro fuera.', 'Peso de más o menos la mitad que con las dos piernas.', 'Baja hasta unos 90° de rodilla y empuja sin bloquear.'] },
   Lying_Leg_Curls: { n: 'Curl femoral tumbado', inc: 5, d: 60, pierna: true,
     t: ['El rodillo justo encima de los talones.', 'Cadera pegada al banco.', 'Lleva los talones hacia el glúteo y baja despacio.'] },
-  'Wide-Grip_Lat_Pulldown': { n: 'Jalón al pecho', g: true, inc: 2.5, d: 120,
+  'Wide-Grip_Lat_Pulldown': { n: 'Jalón al pecho', g: true, inc: 2.5, d: 90,
     t: ['Agarre algo más ancho que los hombros.', 'Lleva la barra al pecho bajando los codos hacia atrás.', 'Sube despacio, sin balancearte.'] },
-  Leverage_Chest_Press: { n: 'Press de pecho en máquina', g: true, inc: 2.5, d: 90,
+  Leverage_Chest_Press: { n: 'Press de pecho en máquina', g: true, inc: 2.5, d: 60,
     t: ['Agarres a la altura del pecho y la espalda pegada al respaldo.', 'Empuja sin bloquear los codos.', 'Vuelve despacio.'] },
-  Pallof_Press: { n: 'Pallof press en polea', inc: 2.5, d: 60, uni: true,
+  Pallof_Press: { n: 'Pallof press en polea', inc: 2.5, d: 45, uni: true,
     t: ['De lado a la polea, con el agarre pegado al pecho.', 'Estira los brazos al frente sin dejar que la polea te gire.', 'Aguanta 2 segundos y vuelve.'] },
   Leg_Press: { n: 'Prensa de piernas', g: true, inc: 5, d: 120, pierna: true,
     t: ['Pies a la anchura de las caderas en el centro de la plataforma.', 'Baja hasta unos 90° de rodilla sin despegar la lumbar.', 'Empuja sin bloquear las rodillas arriba.'] },
-  Barbell_Hip_Thrust: { n: 'Hip thrust en multipower', g: true, inc: 5, d: 120, pierna: true,
+  Barbell_Hip_Thrust: { n: 'Hip thrust en multipower', g: true, inc: 5, d: 90, pierna: true,
     t: ['Espalda alta apoyada en un banco y la barra sobre la cadera con almohadilla.', 'Sube hasta que el cuerpo quede en línea.', 'Aprieta el glúteo 1 segundo arriba y baja controlado.'] },
   Standing_Calf_Raises: { n: 'Gemelo de pie en máquina', inc: 5, d: 60, pierna: true,
     t: ['Puntas de los pies en el borde y los hombros bajo las almohadillas.', 'Sube del todo.', 'Baja despacio, en 3 segundos, sin rebotes.'] },
-  Leverage_High_Row: { n: 'Remo en máquina con pecho apoyado', g: true, inc: 2.5, d: 120,
+  Leverage_High_Row: { n: 'Remo en máquina con pecho apoyado', g: true, inc: 2.5, d: 90,
     t: ['El pecho apoyado en el respaldo todo el rato.', 'Tira llevando los codos atrás.', 'Junta los omóplatos al final y vuelve despacio.'] },
-  Leverage_Shoulder_Press: { n: 'Press de hombro en máquina', inc: 2.5, d: 90,
+  Leverage_Shoulder_Press: { n: 'Press de hombro en máquina', inc: 2.5, d: 60,
     t: ['Agarres a la altura de los hombros y la espalda pegada.', 'Empuja hacia arriba sin arquear la espalda.', 'Baja despacio.'] },
-  Ab_Crunch_Machine: { n: 'Crunch en máquina', inc: 2.5, d: 60,
+  Ab_Crunch_Machine: { n: 'Crunch en máquina', inc: 2.5, d: 45,
     t: ['Agarres a la altura de los hombros y los pies sujetos.', 'Lleva el pecho hacia las rodillas apretando el abdomen.', 'Sin tirar con los brazos; vuelve despacio.'] },
   Hip_Flexion_with_Band: { n: 'Flexión de cadera en polea', inc: 2.5, d: 60, uni: true,
     t: ['Tobillera en la polea baja, de espaldas a la máquina.', 'Sube la rodilla hasta la altura de la cadera, como en la pedalada.', 'Baja despacio. Peso ligero.'] },
@@ -72,18 +72,21 @@ const EJ = {
 
 // Rutinas
 const RUTINAS = {
-  A: { dia: 'Lunes', n: 'Fuerza A', sub: 'Pierna fuerte, con espalda, pecho y core', c: '#c6ff3d',
-    items: [['Smith_Machine_Squat', 3], ['Leg_Press_1', 3], ['Lying_Leg_Curls', 2], ['Wide-Grip_Lat_Pulldown', 3], ['Leverage_Chest_Press', 2], ['Pallof_Press', 2]], bici: 8 },
-  B: { dia: 'Miércoles', n: 'Fuerza B', sub: 'Pierna y glúteo, con espalda, hombro y core', c: '#4cc9f0',
-    items: [['Leg_Press', 3], ['Barbell_Hip_Thrust', 3], ['Standing_Calf_Raises', 2], ['Leverage_High_Row', 3], ['Leverage_Shoulder_Press', 2], ['Ab_Crunch_Machine', 2]], bici: 8 },
-  V: { dia: 'Viernes', n: 'Suave', sub: 'Soltar piernas antes de la salida', c: '#ffb347',
-    items: [['Hip_Flexion_with_Band', 2], ['Face_Pull', 2]], bici: 25, biciPrimero: true },
+  A: { dia: 'Lunes', n: 'Fuerza A', sub: 'Pierna fuerte, con espalda, pecho y core', c: '#c6ff3d', objetivo: 60,
+    items: [['Smith_Machine_Squat', 3], ['Leg_Press_1', 3], ['Lying_Leg_Curls', 2], ['Wide-Grip_Lat_Pulldown', 3], ['Leverage_Chest_Press', 2], ['Pallof_Press', 2]], bici: 8,
+    bloques: [['Smith_Machine_Squat'], ['Leg_Press_1', 'Wide-Grip_Lat_Pulldown'], ['Lying_Leg_Curls', 'Leverage_Chest_Press'], ['Pallof_Press']] },
+  B: { dia: 'Miércoles', n: 'Fuerza B', sub: 'Pierna y glúteo, con espalda, hombro y core', c: '#4cc9f0', objetivo: 60,
+    items: [['Leg_Press', 3], ['Barbell_Hip_Thrust', 3], ['Standing_Calf_Raises', 2], ['Leverage_High_Row', 3], ['Leverage_Shoulder_Press', 2], ['Ab_Crunch_Machine', 2]], bici: 8,
+    bloques: [['Leg_Press'], ['Barbell_Hip_Thrust', 'Leverage_High_Row'], ['Standing_Calf_Raises', 'Leverage_Shoulder_Press'], ['Ab_Crunch_Machine']] },
+  V: { dia: 'Viernes', n: 'Suave', sub: 'Soltar piernas antes de la salida', c: '#ffb347', objetivo: 45,
+    items: [['Hip_Flexion_with_Band', 2], ['Face_Pull', 2]], bici: 25, biciPrimero: true,
+    bloques: [['Hip_Flexion_with_Band'], ['Face_Pull']] },
 };
 
 const CALENTAMIENTO = [
-  { id: 'Bicycling_Stationary', n: 'Bici estática', t: '5 min suaves, subiendo poco a poco la resistencia.' },
-  { id: 'Bodyweight_Squat', n: 'Sentadillas sin peso', t: '10 repeticiones tranquilas.' },
-  { id: null, n: 'Serie de aproximación', t: 'Antes del primer ejercicio de pierna, 10 repeticiones fáciles con la mitad del peso. No cuenta como serie.' },
+  { id: 'Bicycling_Stationary', n: 'Bici estática · 3 min', t: '3 min suaves, subiendo poco a poco la resistencia. Cuenta dentro de la hora.' },
+  { id: 'Bodyweight_Squat', n: 'Sentadillas sin peso · 1 min', t: '10 repeticiones tranquilas.' },
+  { id: null, n: 'Serie de aproximación · 1 min', t: 'Antes del primer ejercicio de pierna, 10 repeticiones fáciles con la mitad del peso. No cuenta como serie.' },
 ];
 
 const ESTIRAMIENTOS = [
@@ -95,6 +98,9 @@ const ESTIRAMIENTOS = [
   { id: 'Chest_And_Front_Of_Shoulder_Stretch', n: 'Pecho en el marco de una puerta', t: 'Antebrazo apoyado y gira el cuerpo hacia fuera.', s: 30, lados: true },
   { id: 'Childs_Pose', n: 'Espalda: postura del niño', t: 'De rodillas, sentado sobre los talones y brazos estirados al frente.', s: 30, lados: false },
 ];
+
+// Versión esencial de 3 min para Fuerza A/B (el viernes se mantiene la completa de 8 min).
+const ESTIRAMIENTOS_CORTOS = ESTIRAMIENTOS.slice(0, 3).map(s => ({ ...s, s: 25 }));
 
 // ---------- COMIDA ----------
 const COMIDA = {

@@ -158,7 +158,7 @@ function vHoy(m) {
   const dias = Math.round((parse(MONEGROS) - t) / DAY);
   if (dias >= 0) {
     const tot = (parse(MONEGROS) - parse(INICIO)) / DAY, fr = Math.max(0, Math.min(1, 1 - dias / tot));
-    m.append(el(`<div class="card"><div class="row"><div class="grow"><div class="lb">ORBEA MONEGROS</div><div class="big">${dias}<small> días</small></div></div><div class="mut small" style="text-align:right">🏁 ${fmt(parse(MONEGROS))}<br>fecha por confirmar<br>en la web oficial</div></div>
+    m.append(el(`<div class="card"><div class="row"><div class="grow"><div class="lb">ORBEA MONEGROS</div><div class="big">${dias}<small> días</small></div></div><div class="mut small" style="text-align:right">🏁 ${fmt(parse(MONEGROS))} 2027<br>Sariñena<br>fecha confirmada</div></div>
       <div class="phbar">${FASES.map(f => `<span style="flex:${f.a - f.de + 1};background:${f.c};opacity:${w > f.a ? 1 : w >= f.de ? .9 : .25}"></span>`).join('')}</div>
       <div class="phlab">${FASES.map(f => `<span style="flex:${f.a - f.de + 1}">${f.n === 'Construcción' ? 'Constr.' : f.n === 'Específica' ? 'Esp.' : f.n === 'Afinado' ? 'Af.' : f.n}</span>`).join('')}</div>
       <div class="prog"><span style="width:${(fr * 100).toFixed(1)}%"></span></div></div>`));
@@ -252,7 +252,7 @@ function tarjetaHoy(t) {
     const s = p.s, r = DB.sal[k];
     const esCarrera = s.tipo === 'carrera';
     const c = el(`<div class="hero" style="--c:${esCarrera ? '#ff5d73' : '#4cc9f0'}"><div class="hfoto big"><span class="hic">${s.tipo === 'monte' ? '🥾' : esCarrera ? '🏁' : '🚵'}</span><span class="hpill">${s.tipo === 'monte' ? 'MONTE' : esCarrera ? '🏁 DÍA DE CARRERA · ORBEA MONEGROS' : 'BTT'}${s.h ? ' · ' + hm(s.h).toUpperCase() : ''}</span></div>
-      <div class="hb"><div class="grow"><b>${esCarrera ? '🏁 ORBEA MONEGROS' : s.txt}</b><div class="mut small">${r ? `Hecho · ${r.min} min${r.km ? ' · ' + num(r.km) + ' km' : ''}${r.des ? ' · ' + r.des + ' m' : ''}${r.pulso ? ' · ♥ ' + r.pulso : ''} · ${r.sens}` : esCarrera ? 'El día grande. Fecha por confirmar en la web oficial: si cambia, hay que mover esta semana.' : 'Ritmo suave: que puedas hablar. Come y bebe cada 30-45 min.'}</div></div></div>
+      <div class="hb"><div class="grow"><b>${esCarrera ? '🏁 ORBEA MONEGROS' : s.txt}</b><div class="mut small">${r ? `Hecho · ${r.min} min${r.km ? ' · ' + num(r.km) + ' km' : ''}${r.des ? ' · ' + r.des + ' m' : ''}${r.pulso ? ' · ♥ ' + r.pulso : ''} · ${r.sens}` : esCarrera ? 'El día grande: 24 abr 2027 en Sariñena, fecha confirmada.' : 'Ritmo suave: que puedas hablar. Come y bebe cada 30-45 min.'}</div></div></div>
       <button class="btn big wide">${r ? 'EDITAR' : esCarrera ? 'APUNTAR LA CARRERA' : 'APUNTAR LA SALIDA'}</button></div>`);
     $('.btn', c).onclick = () => apuntarSalida(t); return c;
   }
@@ -274,7 +274,7 @@ function abrirDia(d) {
 function verRutina(r, d) {
   const R = RUTINAS[r], it = rutina(r, d), w = semana(d);
   const o = overlay(`${R.n}`, `${DN[di(d)]} ${fmt(d)} · semana ${w}${descarga(w) ? ' · descarga' : ''}`);
-  o.b.append(el(`<div class="card" style="border-left:4px solid ${R.c}"><b>${R.sub}</b><div class="mut small">${r === 'V' ? '25 min de bici, 2 ejercicios suaves y estiramientos.' : `Calentamiento 7 min · ${it.length} ejercicios · ${R.bici} min de bici · estiramientos.`}</div></div>`));
+  o.b.append(el(`<div class="card" style="border-left:4px solid ${R.c}"><b>${R.sub}</b><div class="mut small">${r === 'V' ? '25 min de bici, 2 ejercicios suaves y estiramientos.' : `1 hora total, descansos incluidos: calentamiento 5 min · principal solo · 2 superseries · core · bici final opcional ${R.bici} min · estiramientos 3 min.`}</div></div>`));
   if (r !== 'V' && !it.some(x => x.e.pierna)) o.b.append(el('<div class="card note small">Esta semana el miércoles va sin pierna: solo espalda, hombro y core.</div>'));
   it.forEach((x, i) => {
     const sg = sugerencia(x.id);
@@ -294,6 +294,17 @@ function ficha(id) {
 
 // ---------- ENTRENO GUIADO ----------
 let restT = null, wake = null;
+const fmtSeg = seg => `${Math.floor(seg / 60)}:${pad(seg % 60)}`;
+const fmtDescanso = seg => seg >= 120 ? '2 min' : seg === 90 ? '1 min 30' : seg === 75 ? '1 min 15' : seg === 60 ? '1 min' : `${seg} s`;
+// Bloques guiados: principal solo, parejas en superserie y core al final.
+// Si una fase quita ejercicios (p. ej. miércoles sin pierna desde la semana 17), el bloque se queda con los que haya.
+function bloquesDe(r, ex) {
+  const defs = (RUTINAS[r].bloques || ex.map(x => [x.id]));
+  const bloques = defs.map(ids => ids.map(id => ex.findIndex(x => x.id === id)).filter(i => i >= 0)).filter(b => b.length);
+  const usados = new Set(bloques.flat());
+  ex.forEach((x, i) => { if (!usados.has(i)) bloques.push([i]); });
+  return bloques;
+}
 async function despierto(on) { try { if (on && 'wakeLock' in navigator) wake = await navigator.wakeLock.request('screen'); else if (!on && wake) { wake.release(); wake = null; } } catch (e) { } }
 function entreno(r, d) {
   const k = key(d), R = RUTINAS[r];
@@ -303,11 +314,19 @@ function entreno(r, d) {
     save();
   }
   const D = DB.draft, N = D.ex.length;
-  const pasos = R.biciPrimero ? ['bici', ...D.ex.map((_, i) => i), 'est'] : ['cal', ...D.ex.map((_, i) => i), 'bici', 'est'];
+  const bloques = bloquesDe(r, D.ex);
+  const pasos = R.biciPrimero ? ['bici', ...bloques, 'est'] : ['cal', ...bloques, 'bici', 'est'];
+  const objetivo = (R.objetivo || 60) * 60;
+  if (D.paso >= pasos.length) D.paso = pasos.length - 1; // borradores de la versión anterior, con más pasos
   const o = overlay(R.n, '', () => { parar(); despierto(false); render(); });
   despierto(true);
   const reloj = el('<b class="clock">0:00</b>'); o.h.append(reloj);
-  const tick = () => { const s = Math.floor((Date.now() - D.t0) / 1000); reloj.textContent = `${Math.floor(s / 60)}:${pad(s % 60)}`; };
+  const tick = () => {
+    const s = Math.floor((Date.now() - D.t0) / 1000), quedan = objetivo - s;
+    reloj.textContent = quedan >= 0 ? `${fmtSeg(s)} · quedan ${fmtSeg(quedan)}` : `${fmtSeg(s)} · +${fmtSeg(-quedan)}`;
+    reloj.title = `Objetivo: ${R.objetivo || 60} min en total, descansos incluidos`;
+    reloj.style.color = quedan < 0 ? 'var(--red)' : quedan <= 600 ? 'var(--orange)' : '';
+  };
   const ti = setInterval(() => { if (!document.body.contains(o.o)) return clearInterval(ti); tick(); }, 1000); tick();
   const foot = el('<div class="foot"></div>'); o.o.append(foot);
   const ir = i => { D.paso = Math.max(0, Math.min(pasos.length - 1, i)); save(); pinta(); o.o.scrollTop = 0; };
@@ -318,35 +337,39 @@ function entreno(r, d) {
   };
   const pinta = () => {
     const p = pasos[D.paso]; o.b.innerHTML = '';
-    $('span', o.h).textContent = p === 'cal' ? 'Calentamiento' : p === 'bici' ? 'Bici estática' : p === 'est' ? 'Estiramientos' : `Ejercicio ${p + 1} de ${N}`;
+    $('span', o.h).textContent = p === 'cal' ? `Calentamiento · objetivo ${R.objetivo || 60} min` : p === 'bici' ? 'Bici estática' : p === 'est' ? 'Estiramientos' : Array.isArray(p) && p.length > 1 ? 'Superserie · alterna los dos ejercicios' : `Ejercicio ${p[0] + 1} de ${N}`;
     o.b.append(el(`<div class="steps">${pasos.map((_, i) => `<span class="${i < D.paso ? 'done' : i === D.paso ? 'on' : ''}"></span>`).join('')}</div>`));
     if (p === 'cal') {
-      o.b.append(el('<h2>Calentamiento · 7 min</h2>'));
+      o.b.append(el('<h2>Calentamiento · 5 min</h2><div class="card small">Todo cuenta dentro de la hora: 3 min de bici, 1 min de sentadillas sin peso y 1 min de aproximación.</div>'));
       CALENTAMIENTO.forEach((c, i) => o.b.append(el(`<div class="card ex">${c.id ? `<img src="${img(c.id, 1)}" alt="">` : '<div class="thumb">↻</div>'}<div class="grow"><b>${i + 1}. ${c.n}</b><div class="small mut">${c.t}</div></div></div>`)));
       botones('YA HE CALENTADO →');
-    } else if (typeof p === 'number') {
-      pintaEj(o.b, D.ex[p], p, pinta);
-      botones(p === N - 1 ? (R.biciPrimero ? 'A ESTIRAR →' : 'A LA BICI →') : 'SIGUIENTE EJERCICIO →');
+    } else if (Array.isArray(p)) {
+      const esUltimoBloque = D.paso === pasos.length - (R.biciPrimero ? 2 : 3);
+      if (p.length > 1) o.b.append(el(`<div class="card hi small"><b>Superserie:</b> haz una serie del primero y, sin pausa larga, una del segundo. Al terminar la ronda, descansa ${fmtDescanso(Math.max(...p.map(i => EJ[D.ex[i].id].d)))} y repite. Así el descanso de cada músculo es el tiempo del otro ejercicio más esa pausa.</div>`));
+      else if (!R.biciPrimero && D.paso === 1) o.b.append(el('<div class="card hi small"><b>Ejercicio principal:</b> este va solo, con 2 min de descanso entre series para mover peso de verdad.</div>'));
+      p.forEach(i => pintaEj(o.b, D.ex[i], i, pinta, p, D));
+      botones(esUltimoBloque ? (R.biciPrimero ? 'A ESTIRAR →' : 'A LA BICI →') : p.length > 1 ? 'SUPERSERIE HECHA →' : 'SIGUIENTE →');
     } else if (p === 'bici') {
       o.b.append(el(`<h2>Bici estática · ${R.bici} min</h2>`));
       o.b.append(el(`<div class="pair"><div><img src="${img('Bicycling_Stationary', 0)}" alt=""></div><div><img src="${img('Bicycling_Stationary', 1)}" alt=""></div></div>`));
-      o.b.append(el(`<div class="card">Suave, en zona 2: tienes que poder hablar. Cadencia alta (85-95 pedaladas por minuto) y poca resistencia.${R.biciPrimero ? ' Mañana hay salida: solo soltar piernas.' : ''}</div>`));
+      o.b.append(el(`<div class="card">Suave, en zona 2: tienes que poder hablar. Cadencia alta (85-95 pedaladas por minuto) y poca resistencia.${R.biciPrimero ? ' Mañana hay salida: solo soltar piernas.' : ' Es opcional dentro de la hora: si el reloj aprieta, sáltala y ve a estirar; la fuerza ya está hecha.'}</div>`));
       o.b.append(temporizador(R.bici * 60, () => { D.cardio = true; save(); }));
-      botones(R.biciPrimero ? 'BICI HECHA → EJERCICIOS' : 'BICI HECHA → ESTIRAR', () => { D.cardio = true; ir(D.paso + 1); });
+      botones(R.biciPrimero ? 'BICI HECHA → EJERCICIOS' : 'BICI HECHA / SALTAR → ESTIRAR', () => { if (R.biciPrimero) D.cardio = true; ir(D.paso + 1); });
     } else {
-      o.b.append(el('<h2>Estiramientos · 8 min</h2>'));
-      const go = el(`<button class="btn big wide">${D.est ? '✓ HECHOS · REPETIR' : '▶ EMPEZAR (VAN SOLOS)'}</button>`); go.onclick = () => estirar(() => { D.est = true; save(); pinta(); }); o.b.append(go);
-      ESTIRAMIENTOS.forEach((s, i) => o.b.append(el(`<div class="card ex"><img src="${img(s.id, 1)}" alt=""><div class="grow"><b>${i + 1}. ${s.n}</b><div class="small mut">${s.s} s${s.lados ? ' por lado' : ''} · ${s.t}</div></div></div>`)));
+      const listaEst = R.biciPrimero ? ESTIRAMIENTOS : ESTIRAMIENTOS_CORTOS;
+      o.b.append(el(`<h2>Estiramientos · ${R.biciPrimero ? '8 min' : '3 min'}</h2>${R.biciPrimero ? '' : '<div class="card small">Los esenciales para cerrar dentro de la hora: cuádriceps, isquiotibiales y flexor de cadera, 25 s por lado.</div>'}`));
+      const go = el(`<button class="btn big wide">${D.est ? '✓ HECHOS · REPETIR' : '▶ EMPEZAR (VAN SOLOS)'}</button>`); go.onclick = () => estirar(() => { D.est = true; save(); pinta(); }, listaEst); o.b.append(go);
+      listaEst.forEach((s, i) => o.b.append(el(`<div class="card ex"><img src="${img(s.id, 1)}" alt=""><div class="grow"><b>${i + 1}. ${s.n}</b><div class="small mut">${s.s} s${s.lados ? ' por lado' : ''} · ${s.t}</div></div></div>`)));
       botones('TERMINAR ENTRENO ✓', () => terminar(o));
     }
   };
   pinta();
 }
-function pintaEj(b, x, i, repinta) {
+function pintaEj(b, x, i, repinta, bloque = [i], D = null) {
   const e = EJ[x.id], sg = sugerencia(x.id);
   b.append(el(`<h2>${e.n}</h2>`));
-  b.append(el(`<div class="anim"><img src="${img(e.img || x.id, 0)}" alt=""><img class="b" src="${img(e.img || x.id, 1)}" alt=""></div>`));
-  b.append(el(`<div class="target"><div class="lb">HOY TOCA</div><b>${x.sets.length} × ${x.reps[0]}-${x.reps[1]}${e.uni ? ' por lado' : ''}</b><div class="small mut">Deja ${x.res} repeticiones en reserva · descanso ${e.d >= 120 ? '2 min' : e.d === 90 ? '1 min 30' : '1 min'}</div>
+  b.append(el(`<div class="anim"${bloque.length > 1 ? ' style="aspect-ratio:16/7"' : ''}><img src="${img(e.img || x.id, 0)}" alt=""><img class="b" src="${img(e.img || x.id, 1)}" alt=""></div>`));
+  b.append(el(`<div class="target"><div class="lb">HOY TOCA</div><b>${x.sets.length} × ${x.reps[0]}-${x.reps[1]}${e.uni ? ' por lado' : ''}</b><div class="small mut">Deja ${x.res} repeticiones en reserva · ${bloque.length > 1 && D ? `en superserie · pausa de ${fmtDescanso(Math.max(...bloque.map(n => EJ[D.ex[n].id].d)))} al cerrar la ronda` : `descanso ${fmtDescanso(e.d)}`}</div>
     ${sg.antes ? `<div class="small ${sg.sube ? 'acc' : 'mut'}">La última vez: ${num(sg.antes.kg)} kg × ${sg.antes.reps.join(' · ')}${sg.sube ? ` → hoy sube a ${num(sg.kg)} kg` : ''}</div>` : '<div class="small acc">Primera vez: busca un peso con el que la última repetición cueste pero salga limpia.</div>'}</div>`));
   const box = el('<div class="sets"></div>');
   x.sets.forEach((s, j) => {
@@ -364,7 +387,14 @@ function pintaEj(b, x, i, repinta) {
     $('.chk', r).onclick = () => {
       if (s.kg == null) return toast('Primero pon el peso con + y −');
       s.ok = !s.ok; save();
-      if (s.ok && x.sets.some(o => !o.ok)) descanso(e.d);
+      if (s.ok && bloque.length > 1 && D) {
+        const pareja = bloque.map(n => D.ex[n]);
+        const quedan = pareja.some(y => y.sets.some(o => !o.ok));
+        const esPrimero = bloque[0] === i;
+        const companero = pareja[esPrimero ? 1 : 0];
+        if (quedan && esPrimero && companero.sets[j] && !companero.sets[j].ok) toast(`Sin pausa larga: a por ${EJ[companero.id].n}`);
+        else if (quedan) descanso(Math.max(...pareja.map(y => EJ[y.id].d)));
+      } else if (s.ok && x.sets.some(o => !o.ok)) descanso(e.d);
       if (s.ok && x.sets.every(o => o.ok)) vib(60);
       repinta();
     };
@@ -383,7 +413,7 @@ function pintaEj(b, x, i, repinta) {
 }
 function descanso(seg) {
   parar(); let fin = Date.now() + seg * 1000;
-  const bar = el(`<div class="rest"><span class="lb">DESCANSO</span><b>0:00</b><button class="btn ghost sm">+15 s</button><button class="btn sm">Saltar</button></div>`);
+  const bar = el(`<div class="rest"><span class="lb">DESCANSO<br>${fmtDescanso(seg)}</span><b>0:00</b><button class="btn ghost sm">+15 s</button><button class="btn sm">Saltar</button></div>`);
   document.body.append(bar);
   const [mas, sal] = bar.querySelectorAll('button');
   const t = () => { const s = Math.ceil((fin - Date.now()) / 1000); if (s <= 0) { parar(); vib([300, 120, 300]); toast('¡A por la siguiente serie!'); return; } $('b', bar).textContent = `${Math.floor(s / 60)}:${pad(s % 60)}`; };
@@ -401,8 +431,8 @@ function temporizador(seg, alAcabar) {
   };
   return c;
 }
-function estirar(alAcabar) {
-  const cola = []; ESTIRAMIENTOS.forEach(s => { if (s.lados) { cola.push([s, 'Lado derecho']); cola.push([s, 'Lado izquierdo']); } else cola.push([s, '']); });
+function estirar(alAcabar, lista = ESTIRAMIENTOS) {
+  const cola = []; lista.forEach(s => { if (s.lados) { cola.push([s, 'Lado derecho']); cola.push([s, 'Lado izquierdo']); } else cola.push([s, '']); });
   let i = 0, int = null;
   const o = overlay('Estiramientos', '', () => clearInterval(int));
   const paso = () => {
@@ -485,7 +515,7 @@ function parseGPX(texto) {
 function apuntarSalida(d) {
   const p = planDia(d), k = key(d), r = DB.sal[k] || {}, s = p.s || { tipo: 'btt', h: 2, txt: 'Salida' };
   const o = overlay(s.tipo === 'monte' ? '🥾 Monte' : s.tipo === 'carrera' ? '🏁 Orbea Monegros' : '🚵 BTT', `${DN[di(d)]} ${fmt(d)} · toca: ${s.h ? hm(s.h) : s.txt}`);
-  o.b.innerHTML = `<div class="card">${s.tipo === 'carrera' ? '🏁 <b>Día de carrera: ORBEA MONEGROS.</b> Fecha por confirmar en la web oficial.' : s.txt}</div>
+  o.b.innerHTML = `<div class="card">${s.tipo === 'carrera' ? '🏁 <b>Día de carrera: ORBEA MONEGROS.</b> 24 abr 2027 en Sariñena, fecha confirmada.' : s.txt}</div>
     <div class="card"><div class="lb">SIN TECLEAR</div><div class="small mut">Importa el GPX de Garmin o Strava y relleno tiempo, kilómetros, desnivel y pulso medio. O usa el registro rápido: solo duración y sensación.</div>
     <div class="row gap" style="margin-top:8px"><button class="btn ghost sm" id="gpx">⬆ Importar GPX</button><button class="btn ghost sm" id="rapido">⚡ Registro rápido</button></div>
     <div class="small" id="gpxmsg" style="margin-top:6px"></div></div>
@@ -537,7 +567,7 @@ function vPlan(m) {
     const lm = addD(parse(INICIO), (w - 1) * 7), f = faseDe(w), ab = planAbierta === w;
     let hechos = 0, total = 0;
     for (let i = 0; i < 7; i++) { const d = addD(lm, i), p = planDia(d); if (p.t !== 'descanso' && p.t !== 'libre') { total++; if (hecho(d)) hechos++; } }
-    const c = el(`<div class="card wk ${ab ? 'open' : ''} ${w === wh ? 'cur' : ''}" style="--c:${f.c}"><button class="wh"><span class="wn">${w}</span><div class="grow"><b>${fmt(lm)} - ${fmt(addD(lm, 6))}</b><div class="small mut">${f.n}${descarga(w) ? ' · descarga' : ''}${w === wh ? ' · ESTA SEMANA' : ''}${w === 20 ? ' · 🏁 carrera el sábado (fecha por confirmar)' : ''}${w === wh && noSubirEstaSemana() ? ' · sin subir carga: semana pasada &lt;70 %' : ''}</div></div><span class="small ${hechos === total && total ? 'acc' : 'mut'}">${hechos}/${total}</span></button></div>`);
+    const c = el(`<div class="card wk ${ab ? 'open' : ''} ${w === wh ? 'cur' : ''}" style="--c:${f.c}"><button class="wh"><span class="wn">${w}</span><div class="grow"><b>${fmt(lm)} - ${fmt(addD(lm, 6))}</b><div class="small mut">${f.n}${descarga(w) ? ' · descarga' : ''}${w === wh ? ' · ESTA SEMANA' : ''}${w === 20 ? ' · 🏁 carrera el sábado 24 abr en Sariñena' : ''}${w === wh && noSubirEstaSemana() ? ' · sin subir carga: semana pasada &lt;70 %' : ''}</div></div><span class="small ${hechos === total && total ? 'acc' : 'mut'}">${hechos}/${total}</span></button></div>`);
     $('.wh', c).onclick = () => { planAbierta = ab ? 0 : w; render(); };
     if (ab) {
       const l = el('<div class="list"></div>');
@@ -668,7 +698,7 @@ function ajustes() {
   o.b.innerHTML = `<div class="card"><div class="lb">COPIA DE SEGURIDAD</div><div class="small mut">Tus datos solo están en este móvil. Guarda una copia cada semana (la app te avisa en Hoy si pasan más de 7 días) y antes de cambiar de móvil.</div>
     <div class="small" style="margin-top:6px">${DB.ultimaCopia ? `Última copia: ${fmt(parse(DB.ultimaCopia))} (hace ${diasSinCopia()} días)` : 'Aún no has guardado ninguna copia.'}</div>
     <div class="row gap" style="margin-top:8px"><button class="btn sm" id="ex">⬇ Guardar copia</button><button class="btn ghost sm" id="im">⬆ Cargar copia</button></div></div>
-    <div class="card"><div class="lb">PLAN</div><div class="small">Empieza el lunes 7 de diciembre de 2026. 🏁 Monegros: ${fmt(parse(MONEGROS))} de 2027, fecha por confirmar en la web oficial.</div></div>
+    <div class="card"><div class="lb">PLAN</div><div class="small">Empieza el lunes 7 de diciembre de 2026. 🏁 Monegros: ${fmt(parse(MONEGROS))} de 2027 en Sariñena, fecha confirmada.</div></div>
     <button class="btn ghost wide danger" id="bo">Borrar todos mis datos</button>`;
   $('#ex', o.b).onclick = () => { exportarCopia(); ajustes(); o.close(); };
   $('#im', o.b).onclick = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = () => i.files[0] && i.files[0].text().then(t => { try { const d = JSON.parse(t); if (!d.v || !d.ses) throw 0; if (!confirm('Esto sustituye tus datos por los de la copia. ¿Seguro?')) return; DB = Object.assign({ v: 1, ses: {}, hist: {}, sal: {}, car: {}, pesos: [], fav: [], draft: null, check: {}, adapt: {}, ultimaCopia: null }, d); save(); o.close(); render(); toast('Copia cargada'); } catch (e) { toast('Ese archivo no es una copia de esta app'); } }); i.click(); };
