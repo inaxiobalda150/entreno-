@@ -68,6 +68,45 @@ const EJ = {
     t: ['Tobillera en la polea baja, de espaldas a la máquina.', 'Sube la rodilla hasta la altura de la cadera, como en la pedalada.', 'Baja despacio. Peso ligero.'] },
   Face_Pull: { n: 'Face pull en polea', inc: 2.5, d: 60,
     t: ['Polea a la altura de la cara, con cuerda.', 'Tira hacia la frente abriendo los codos.', 'Peso ligero: es para enderezar los hombros.'] },
+  // Alternativas cuando la máquina está ocupada: mismo músculo, material libre
+  Alt_Goblet: { n: 'Sentadilla goblet con mancuerna', img: 'Smith_Machine_Squat', g: true, inc: 2.5, d: 90, pierna: true,
+    t: ['Una mancuerna pegada al pecho, codos hacia abajo.', 'Baja hasta que el muslo quede paralelo, espalda recta.', 'Sube empujando con todo el pie.'] },
+  Alt_Zancada: { n: 'Zancada con mancuernas', img: 'Leg_Press', g: true, inc: 2.5, d: 90, uni: true, pierna: true,
+    t: ['Una mancuerna en cada mano, paso largo al frente.', 'Baja hasta que la rodilla de atrás casi toque el suelo.', 'Empuja con la pierna de delante y cambia de lado.'] },
+  Alt_PesoMuerto: { n: 'Peso muerto rumano con mancuernas', img: 'Lying_Leg_Curls', inc: 2.5, d: 60, pierna: true,
+    t: ['Mancuernas pegadas a las piernas, rodillas casi rectas.', 'Lleva la cadera atrás bajando hasta media espinilla, espalda recta.', 'Sube apretando glúteo e isquiotibiales.'] },
+  Alt_RemoMancuerna: { n: 'Remo con mancuerna a una mano', img: 'Leverage_High_Row', g: true, inc: 2.5, d: 60, uni: true,
+    t: ['Rodilla y mano en un banco, espalda recta.', 'Tira de la mancuerna hacia la cadera llevando el codo atrás.', 'Baja despacio y cambia de lado.'] },
+  Alt_Flexiones: { n: 'Flexiones (o con manos en banco)', img: 'Leverage_Chest_Press', inc: 2.5, d: 60,
+    t: ['Manos bajo los hombros, cuerpo en línea.', 'Baja el pecho casi hasta el suelo o el banco.', 'Si es fácil, pies en alto; si cuesta, manos en un banco. Peso: deja 0 kg y anota repeticiones.'] },
+  Alt_PressMancuernas: { n: 'Press de pecho con mancuernas', img: 'Leverage_Chest_Press', g: true, inc: 2.5, d: 60,
+    t: ['Tumbado en banco, mancuernas a la altura del pecho.', 'Empuja hacia arriba sin chocarlas.', 'Baja despacio hasta notar estiramiento.'] },
+  Alt_Puente: { n: 'Puente de glúteo con mancuerna', img: 'Barbell_Hip_Thrust', g: true, inc: 2.5, d: 60, pierna: true,
+    t: ['Tumbado, pies apoyados y una mancuerna sobre la cadera.', 'Sube la cadera hasta alinear tronco y muslos.', 'Aprieta el glúteo 1 segundo arriba.'] },
+  Alt_GemeloMancuerna: { n: 'Gemelo de pie con mancuerna', img: 'Standing_Calf_Raises', inc: 2.5, d: 60, uni: true, pierna: true,
+    t: ['Una mancuerna en la mano del lado que trabaja, la otra en la pared.', 'Sube del todo sobre la punta del pie.', 'Baja despacio, en 3 segundos.'] },
+  Alt_PressHombroMancuernas: { n: 'Press de hombro con mancuernas', img: 'Leverage_Shoulder_Press', inc: 2.5, d: 60,
+    t: ['Sentado o de pie, mancuernas a la altura de los hombros.', 'Empuja hacia arriba sin arquear la espalda.', 'Baja despacio.'] },
+  Alt_Crunch: { n: 'Crunch en el suelo', img: 'Ab_Crunch_Machine', inc: 2.5, d: 45,
+    t: ['Tumbado, rodillas flexionadas y manos en el pecho.', 'Lleva el pecho hacia las rodillas apretando el abdomen.', 'Vuelve despacio. Peso: deja 0 kg o una mancuerna ligera en el pecho.'] },
+  Alt_PlanchaLateral: { n: 'Plancha lateral', img: 'Pallof_Press', inc: 2.5, d: 45, uni: true,
+    t: ['De lado, antebrazo en el suelo y cuerpo en línea.', 'Aguanta sin dejar caer la cadera: cuenta las repeticiones como segundos ÷ 3.', 'Cambia de lado. Peso: deja 0 kg.'] },
+};
+
+// Si la máquina está ocupada, el botón cambia a la siguiente alternativa de la lista
+const ALT = {
+  Smith_Machine_Squat: ['Alt_Goblet', 'Alt_Zancada'],
+  Leg_Press_1: ['Alt_Zancada', 'Alt_Goblet'],
+  Leg_Press: ['Alt_Goblet', 'Alt_Zancada'],
+  Lying_Leg_Curls: ['Alt_PesoMuerto'],
+  'Wide-Grip_Lat_Pulldown': ['Alt_RemoMancuerna'],
+  Leverage_Chest_Press: ['Alt_PressMancuernas', 'Alt_Flexiones'],
+  Pallof_Press: ['Alt_PlanchaLateral'],
+  Barbell_Hip_Thrust: ['Alt_Puente', 'Alt_PesoMuerto'],
+  Standing_Calf_Raises: ['Alt_GemeloMancuerna'],
+  Leverage_High_Row: ['Alt_RemoMancuerna'],
+  Leverage_Shoulder_Press: ['Alt_PressHombroMancuernas'],
+  Ab_Crunch_Machine: ['Alt_Crunch'],
 };
 
 // Rutinas

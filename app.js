@@ -405,6 +405,21 @@ function pintaEj(b, x, i, repinta, bloque = [i], D = null) {
   const [ad, fi] = row.querySelectorAll('button');
   ad.onclick = () => { const l = x.sets[x.sets.length - 1]; x.sets.push({ kg: l.kg, reps: l.reps, ok: false }); save(); repinta(); };
   fi.onclick = () => ficha(x.id); b.append(row);
+  // Máquina ocupada: cambia a la alternativa del mismo músculo sin perder series ni descansos
+  const alts = ALT[x.orig || x.id];
+  if (alts && alts.length) {
+    const oc = el(`<button class="btn ghost sm wide">🚧 Máquina ocupada · dame una alternativa</button>`);
+    oc.onclick = () => {
+      x.orig = x.orig || x.id;
+      const lista = [x.orig, ...alts];
+      const sig = lista[(lista.indexOf(x.id) + 1) % lista.length];
+      x.id = sig;
+      const sg2 = sugerencia(sig);
+      x.sets.forEach(s => { if (!s.ok) s.kg = sg2.kg; });
+      save(); toast(sig === x.orig ? `De vuelta a ${EJ[sig].n}` : `Alternativa: ${EJ[sig].n}`); repinta();
+    };
+    b.append(oc);
+  }
   if (x.sets.every(o => o.ok)) {
     const f = el(`<div class="card"><div class="lb">¿CÓMO HA IDO?</div><div class="row gap">${[['facil', 'Fácil'], ['bien', 'Bien'], ['duro', 'Duro']].map(([k, t]) => `<button class="btn ghost sm ${x.feel === k ? 'sel' : ''}" data-k="${k}">${t}</button>`).join('')}</div></div>`);
     f.querySelectorAll('button').forEach(bt => bt.onclick = () => { x.feel = bt.dataset.k; save(); repinta(); });
