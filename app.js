@@ -603,8 +603,9 @@ function vProg(m) {
   m.append(el('<div class="top"><div><div class="lb">TUS DATOS</div><h1>Progreso</h1></div></div>'));
   const ses = Object.keys(DB.ses), sal = Object.values(DB.sal);
   const horas = sal.reduce((a, s) => a + (s.min || 0), 0) / 60, km = sal.reduce((a, s) => a + (s.km || 0), 0), des = sal.reduce((a, s) => a + (s.des || 0), 0);
+  const horasGym = ses.reduce((a, k) => a + (DB.ses[k].dur || 0), 0) / 60;
   const ps = DB.pesos.slice().sort((a, b) => a.f < b.f ? -1 : 1);
-  m.append(el(`<div class="stats"><div><b>${ses.length}</b><span>ENTRENOS</span></div><div><b>${num(horas, 0)}</b><span>HORAS FUERA</span></div><div><b>${num(km, 0)}</b><span>KM</span></div><div><b>${num(des, 0)}</b><span>M DESNIVEL</span></div></div>`));
+  m.append(el(`<div class="stats"><div><b>${ses.length}</b><span>ENTRENOS</span></div><div><b>${num(horasGym)}</b><span>HORAS GIMNASIO</span></div><div><b>${num(horas)}</b><span>HORAS FUERA</span></div><div><b>${num(horasGym + horas)}</b><span>HORAS TOTALES</span></div><div><b>${num(km, 0)}</b><span>KM</span></div><div><b>${num(des, 0)}</b><span>M DESNIVEL</span></div></div>`));
   // peso
   const cp = el(`<div class="card"><div class="row"><div class="grow"><div class="lb">PESO</div><div class="big">${ps.length ? num(ps[ps.length - 1].kg) : '—'}<small> kg</small></div></div><div class="small mut" style="text-align:right">Objetivo ${num(PESO_OBJ)} kg${ps.length > 1 ? `<br><span class="acc">${num(ps[0].kg - ps[ps.length - 1].kg)} kg bajados</span>` : ''}</div></div>
     ${ps.length > 1 ? linea(ps.map(p => ({ x: +parse(p.f), y: p.kg })), PESO_OBJ) : '<div class="small mut">Con dos pesadas verás la gráfica.</div>'}
