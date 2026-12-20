@@ -599,13 +599,25 @@ function vPlan(m) {
 }
 
 // ---------- PROGRESO ----------
+// Histórico de la app indoor (mismo origen en GitHub Pages, localStorage compartido).
+// Solo lectura: si no existe o está corrupto, se ignora sin romper nada.
+function indoorSesiones() {
+  try {
+    const r = localStorage.getItem('indoor.historico'); if (!r) return [];
+    const list = JSON.parse(r); if (!Array.isArray(list)) return [];
+    return list.filter(s => s && s.fecha && !isNaN(new Date(s.fecha)) && (s.minutosReales || 0) > 0)
+      .map(s => ({ fecha: new Date(s.fecha), k: key(new Date(s.fecha)), nombre: String(s.nombre || s.tipo || 'Indoor'), min: +s.minutosReales || 0, zona: s.zonaMaxima || null }));
+  } catch (e) { return []; }
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function vProg(m) {
   m.append(el('<div class="top"><div><div class="lb">TUS DATOS</div><h1>Progreso</h1></div></div>'));
   const ses = Object.keys(DB.ses), sal = Object.values(DB.sal);
   const horas = sal.reduce((a, s) => a + (s.min || 0), 0) / 60, km = sal.reduce((a, s) => a + (s.km || 0), 0), des = sal.reduce((a, s) => a + (s.des || 0), 0);
   const horasGym = ses.reduce((a, k) => a + (DB.ses[k].dur || 0), 0) / 60;
+  const indoor = indoorSesiones(), horasIndoor = indoor.reduce((a, s) => a + s.min, 0) / 60;
   const ps = DB.pesos.slice().sort((a, b) => a.f < b.f ? -1 : 1);
-  m.append(el(`<div class="stats"><div><b>${ses.length}</b><span>ENTRENOS</span></div><div><b>${num(horasGym)}</b><span>HORAS GIMNASIO</span></div><div><b>${num(horas)}</b><span>HORAS FUERA</span></div><div><b>${num(horasGym + horas)}</b><span>HORAS TOTALES</span></div><div><b>${num(km, 0)}</b><span>KM</span></div><div><b>${num(des, 0)}</b><span>M DESNIVEL</span></div></div>`));
+  m.append(el(`<div class="stats"><div><b>${ses.length}</b><span>ENTRENOS</span></div><div><b>${num(horasGym)}</b><span>HORAS GIMNASIO</span></div><div><b>${num(horas)}</b><span>HORAS FUERA</span></div><div><b>${num(horasIndoor)}</b><span>HORAS INDOOR</span></div><div><b>${num(horasGym + horas + horasIndoor)}</b><span>HORAS TOTALES</span></div><div><b>${num(km, 0)}</b><span>KM</span></div><div><b>${num(des, 0)}</b><span>M DESNIVEL</span></div></div>`));
   // peso
   const cp = el(`<div class="card"><div class="row"><div class="grow"><div class="lb">PESO</div><div class="big">${ps.length ? num(ps[ps.length - 1].kg) : '—'}<small> kg</small></div></div><div class="small mut" style="text-align:right">Objetivo ${num(PESO_OBJ)} kg${ps.length > 1 ? `<br><span class="acc">${num(ps[0].kg - ps[ps.length - 1].kg)} kg bajados</span>` : ''}</div></div>
     ${ps.length > 1 ? linea(ps.map(p => ({ x: +parse(p.f), y: p.kg })), PESO_OBJ) : '<div class="small mut">Con dos pesadas verás la gráfica.</div>'}
@@ -614,7 +626,7 @@ function vProg(m) {
   m.append(cp);
   // horas por semana
   const wh = Math.max(1, Math.min(20, semana(hoy()))), labs = [], gv = [], bv = [];
-  for (let w = Math.max(1, wh - 7); w <= wh; w++) { const lm = addD(parse(INICIO), (w - 1) * 7); labs.push('S' + w); let g = 0, b = 0; for (let i = 0; i < 7; i++) { const k = key(addD(lm, i)); if (DB.ses[k]) g++; if (DB.sal[k]) b += (DB.sal[k].min || 0) / 60; } gv.push(g); bv.push(b); }
+  for (let w = Math.max(1, wh - 7); w <= wh; w++) { const lm = addD(parse(INICIO), (w - 1) * 7); labs.push('S' + w); let g = 0, b = 0; for (let i = 0; i < 7; i++) { const k = key(addD(lm, i)); if (DB.ses[k]) g++; if (DB.sal[k]) b += (DB.sal[k].min || 0) / 60; } indoor.forEach(s => { if (semana(s.fecha) === w) b += s.min / 60; }); gv.push(g); bv.push(b); }
   m.append(el(`<div class="card"><div class="lb">HORAS DE BICI Y MONTE POR SEMANA</div>${barras(bv, labs, '#4cc9f0', 1)}</div>`));
   m.append(el(`<div class="card"><div class="lb">ENTRENOS DE GIMNASIO POR SEMANA</div>${barras(gv, labs, '#c6ff3d', 0)}</div>`));
   // ejercicios
@@ -627,13 +639,14 @@ function vProg(m) {
     c.onclick = () => ficha(id); m.append(c);
   });
   // historial
-  const hist = [...ses.map(k => ({ k, t: 'g' })), ...Object.keys(DB.sal).map(k => ({ k, t: 's' }))].sort((a, b) => a.k < b.k ? 1 : -1).slice(0, 25);
+  const hist = [...ses.map(k => ({ k, t: 'g', f: parse(k) })), ...Object.keys(DB.sal).map(k => ({ k, t: 's', f: parse(k) })), ...indoor.map(s => ({ k: s.k, t: 'i', f: s.fecha, s }))].sort((a, b) => b.f - a.f).slice(0, 25);
   if (hist.length) {
     m.append(el('<div class="sec">HISTORIAL</div>'));
     const l = el('<div class="card list"></div>');
     hist.forEach(h => {
       const d = parse(h.k);
       if (h.t === 'g') { const S = DB.ses[h.k]; const r = el(`<button class="li"><span class="dn">${fmt(d)}</span><span class="grow">🏋️ ${RUTINAS[S.r].n} · ${Math.round(S.dur)} min · ${num(S.vol / 1000)} t</span><span class="mut">›</span></button>`); r.onclick = () => resumen(h.k); l.append(r); }
+      else if (h.t === 'i') { const S = h.s; l.append(el(`<div class="li"><span class="dn">${fmt(d)}</span><span class="grow">🚴 Indoor · ${esc(S.nombre)} · ${num(S.min, 0)} min${S.zona ? ' · Z' + esc(S.zona) : ''}</span></div>`)); }
       else { const S = DB.sal[h.k]; const r = el(`<button class="li"><span class="dn">${fmt(d)}</span><span class="grow">${S.tipo === 'monte' ? '🥾' : S.tipo === 'carrera' ? '🏁' : '🚵'} ${S.min} min${S.km ? ' · ' + num(S.km) + ' km' : ''}${S.des ? ' · ' + S.des + ' m' : ''}${S.pulso ? ' · ♥ ' + S.pulso : ''} · ${S.sens}</span><span class="mut">›</span></button>`); r.onclick = () => apuntarSalida(d); l.append(r); }
     });
     m.append(l);
